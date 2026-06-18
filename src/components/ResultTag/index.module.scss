@@ -1,0 +1,22 @@
+@use '@/styles/variables.scss' as *;
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  border: 2rpx solid;
+  border-radius: $radius-sm;
+}
+
+.sm {
+  padding: 4rpx 12rpx;
+  .label { font-size: $font-size-xs; }
+}
+
+.md {
+  padding: $spacing-xs $spacing-sm;
+  .label { font-size: $font-size-sm; }
+}
+
+.label {
+  font-weight: $font-weight-semibold;
+}

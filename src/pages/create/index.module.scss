@@ -1,0 +1,331 @@
+@use '@/styles/variables.scss' as *;
+
+.form {
+  padding-top: $spacing-lg;
+  padding-bottom: $spacing-xl * 3;
+}
+
+.section {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-lg;
+  margin-bottom: $spacing-md;
+}
+
+.sectionTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  display: block;
+  margin-bottom: $spacing-md;
+}
+
+.inputLabel {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  display: block;
+  margin-bottom: $spacing-xs;
+}
+
+.input {
+  width: 100%;
+  height: $button-height-md;
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: 0 $spacing-md;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  border: 2rpx solid transparent;
+  transition: all $transition-fast;
+  box-sizing: border-box;
+
+  &:focus {
+    border-color: $color-primary;
+  }
+}
+
+.textarea {
+  width: 100%;
+  min-height: 160rpx;
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  border: 2rpx solid transparent;
+  transition: all $transition-fast;
+  box-sizing: border-box;
+  line-height: 1.6;
+
+  &:focus {
+    border-color: $color-primary;
+  }
+}
+
+.videoPreview {
+  width: 100%;
+  height: 360rpx;
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-md;
+  border: 2rpx dashed $color-border;
+}
+
+.videoIcon {
+  font-size: 64rpx;
+  opacity: 0.5;
+}
+
+.videoText {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+.videoChangeBtn {
+  padding: $spacing-xs $spacing-md;
+  background: rgba(124, 58, 237, 0.15);
+  border-radius: $radius-button;
+  color: $color-primary-light;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.timelineSection {
+  margin-top: $spacing-md;
+}
+
+.timelineBar {
+  position: relative;
+  width: 100%;
+  height: 80rpx;
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  margin-bottom: $spacing-md;
+  overflow: hidden;
+}
+
+.timelineProgress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: linear-gradient(90deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: $radius-md;
+  transition: width 0.1s linear;
+}
+
+.timelineMarkers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.markerPin {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6rpx;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform $transition-fast;
+
+  &:active {
+    transform: translateX(-50%) scaleX(1.3);
+  }
+}
+
+.markerInner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.markerTip {
+  position: absolute;
+  bottom: calc(100% + 8rpx);
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  font-size: 20rpx;
+  padding: 4rpx 10rpx;
+  border-radius: $radius-xs;
+  white-space: nowrap;
+}
+
+.timelineLabels {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: $spacing-lg;
+}
+
+.timeLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.addBtn {
+  width: 100%;
+  height: $button-height-md;
+  background: $color-bg-secondary;
+  border: 2rpx dashed $color-primary;
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-md;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+}
+
+.addBtnText {
+  font-size: $font-size-md;
+  color: $color-primary-light;
+  font-weight: $font-weight-medium;
+}
+
+.jsList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.jsItem {
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-md;
+}
+
+.jsTimeBadge {
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  padding: 6rpx 16rpx;
+  border-radius: $radius-sm;
+  color: $color-text-white;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  flex-shrink: 0;
+}
+
+.jsContent {
+  flex: 1;
+  min-width: 0;
+}
+
+.jsTypeRow {
+  display: flex;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-xs;
+  flex-wrap: wrap;
+}
+
+.jsTypeBtn {
+  padding: 4rpx 12rpx;
+  border-radius: $radius-xs;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  border: 2rpx solid transparent;
+  transition: all $transition-fast;
+
+  &.active {
+    color: $color-text-white;
+  }
+}
+
+.jsDescInput {
+  width: 100%;
+  background: $color-bg-page;
+  border-radius: $radius-sm;
+  padding: $spacing-xs $spacing-sm;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  border: none;
+  box-sizing: border-box;
+  margin-bottom: $spacing-xs;
+}
+
+.jsDelete {
+  color: $color-error;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  padding: 4rpx;
+}
+
+.footerBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: $spacing-md $page-padding;
+  padding-bottom: calc(env(safe-area-inset-bottom) + $spacing-md);
+  background: linear-gradient(180deg, transparent 0%, $color-bg-page 20%);
+  display: flex;
+  gap: $spacing-sm;
+}
+
+.primaryBtn {
+  flex: 1;
+  height: $button-height-lg;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+
+  &.disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}
+
+.primaryBtnText {
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}
+
+.secondaryBtn {
+  height: $button-height-lg;
+  padding: 0 $spacing-xl;
+  background: $color-bg-card;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+}
+
+.secondaryBtnText {
+  color: $color-text-secondary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+}

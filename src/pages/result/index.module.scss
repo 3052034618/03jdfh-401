@@ -1,0 +1,246 @@
+@use '@/styles/variables.scss' as *;
+
+.container {
+  padding-top: $spacing-lg;
+}
+
+.summaryCard {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.2) 0%, rgba(220, 38, 38, 0.15) 100%);
+  border: 2rpx solid rgba(124, 58, 237, 0.3);
+  border-radius: $radius-lg;
+  padding: $spacing-xl;
+  margin-bottom: $spacing-md;
+}
+
+.summaryTitle {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  color: $color-text-primary;
+  display: block;
+  margin-bottom: $spacing-md;
+}
+
+.summaryStats {
+  display: flex;
+  gap: $spacing-md;
+}
+
+.summaryStat {
+  flex: 1;
+  text-align: center;
+}
+
+.summaryNum {
+  font-size: $font-size-xxl;
+  font-weight: $font-weight-bold;
+  display: block;
+}
+
+.summaryLabel {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  display: block;
+  margin-top: 4rpx;
+}
+
+.section {
+  margin-bottom: $spacing-lg;
+}
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-md;
+}
+
+.sectionTitle {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.seeAll {
+  font-size: $font-size-xs;
+  color: $color-primary-light;
+}
+
+.typeTabs {
+  display: flex;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-md;
+  flex-wrap: wrap;
+}
+
+.typeTab {
+  padding: $spacing-xs $spacing-md;
+  background: $color-bg-card;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-button;
+  transition: all $transition-fast;
+
+  &.active {
+    background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+    border-color: $color-primary;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.typeTabText {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  font-weight: $font-weight-medium;
+
+  .active & {
+    color: $color-text-white;
+  }
+}
+
+.playerGroup {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.groupHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-md;
+}
+
+.groupLeft {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.groupCount {
+  background: $color-bg-secondary;
+  padding: 4rpx 12rpx;
+  border-radius: $radius-round;
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  font-weight: $font-weight-medium;
+}
+
+.metricList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.metricRow {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.metricLabel {
+  width: 180rpx;
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  flex-shrink: 0;
+}
+
+.metricBar {
+  flex: 1;
+  height: 24rpx;
+  background: $color-bg-secondary;
+  border-radius: $radius-round;
+  overflow: hidden;
+  position: relative;
+}
+
+.metricFill {
+  height: 100%;
+  border-radius: $radius-round;
+  transition: width $transition-slow;
+}
+
+.metricVal {
+  width: 80rpx;
+  font-size: $font-size-sm;
+  color: $color-text-primary;
+  font-weight: $font-weight-semibold;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.jsResultCard {
+  background: $color-bg-card;
+  border-radius: $radius-lg;
+  padding: $spacing-md;
+  margin-bottom: $spacing-md;
+}
+
+.jsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: $spacing-md;
+}
+
+.jsLeft {
+  flex: 1;
+  min-width: 0;
+}
+
+.jsTime {
+  font-size: $font-size-sm;
+  color: $color-primary-light;
+  font-weight: $font-weight-semibold;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.jsType {
+  display: inline-block;
+  padding: 2rpx 10rpx;
+  border-radius: $radius-xs;
+  font-size: $font-size-xs;
+  color: white;
+  margin-bottom: $spacing-xs;
+}
+
+.jsDesc {
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
+  display: block;
+}
+
+.jsTag {
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-sm;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+}
+
+.jsMetrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $spacing-sm;
+}
+
+.jsMetric {
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-sm;
+}
+
+.jsMetricLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.jsMetricVal {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-bold;
+  display: block;
+}

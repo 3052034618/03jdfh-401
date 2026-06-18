@@ -1,0 +1,36 @@
+@use '@/styles/variables.scss' as *;
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  background: $color-bg-secondary;
+  border-radius: $radius-sm;
+}
+
+.sm {
+  padding: 4rpx 12rpx;
+  .label { font-size: $font-size-xs; }
+}
+
+.md {
+  padding: $spacing-xs $spacing-sm;
+  .label { font-size: $font-size-sm; }
+}
+
+.dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: $radius-round;
+}
+
+.label {
+  color: $color-text-secondary;
+  font-weight: $font-weight-medium;
+}
+
+.desc {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  margin-left: $spacing-xs;
+}
