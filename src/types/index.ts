@@ -45,6 +45,7 @@ export interface TestSession {
   description: string
   videoUrl: string
   videoTempPath?: string
+  videoSaveMethod?: 'http' | 'saveFile' | 'copyFile' | 'tempOnly'
   coverUrl: string
   duration: number
   jumpScares: JumpScarePoint[]

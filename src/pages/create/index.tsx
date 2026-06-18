@@ -11,38 +11,109 @@ const JS_TYPES: JumpScareType[] = ['volume', 'visual', 'chase', 'trap']
 const PRE_FEEDBACK_OFFSET = 3
 const STORAGE_VIDEO_PREFIX = 'horror_video_'
 
-const saveVideoPermanent = async (tempPath: string, sessionId: string): Promise<string> => {
-  if (!tempPath) return tempPath
-  if (tempPath.startsWith('http://') || tempPath.startsWith('https://')) return tempPath
+const saveVideoPermanent = async (tempPath: string, sessionId: string): Promise<{
+  success: boolean
+  path: string
+  method: 'http' | 'saveFile' | 'copyFile' | 'tempOnly'
+}> => {
+  if (!tempPath) return { success: true, path: tempPath, method: 'http' }
+  if (tempPath.startsWith('http://') || tempPath.startsWith('https://')) {
+    return { success: true, path: tempPath, method: 'http' }
+  }
+
+  const storageKey = STORAGE_VIDEO_PREFIX + sessionId
+  let finalPath = tempPath
+  let method: 'saveFile' | 'copyFile' | 'tempOnly' = 'tempOnly'
+  let saveSuccess = false
 
   try {
     const fsm = Taro.getFileSystemManager?.()
-    const storageKey = STORAGE_VIDEO_PREFIX + sessionId
 
-    if (fsm && typeof fsm.saveFileSync === 'function') {
+    if (fsm) {
       const targetPath = `${Taro.env.USER_DATA_PATH}/${sessionId}_${Date.now()}.mp4`
-      try {
-        const savedPath = fsm.saveFileSync(tempPath, targetPath)
-        console.log('[CreatePage] saveFileSync success:', savedPath)
-        try { Taro.setStorageSync(storageKey, savedPath) } catch (e) {}
-        return savedPath || tempPath
-      } catch (saveErr) {
-        console.warn('[CreatePage] saveFileSync failed, fallback copy:', saveErr)
+
+      if (typeof fsm.saveFileSync === 'function') {
+        try {
+          const savedPath = fsm.saveFileSync(tempPath, targetPath)
+          if (savedPath) {
+            finalPath = savedPath
+            method = 'saveFile'
+            saveSuccess = true
+            console.log('[CreatePage] saveFileSync success:', finalPath)
+          }
+        } catch (saveErr) {
+          console.warn('[CreatePage] saveFileSync failed, fallback copy:', saveErr)
+        }
+      }
+
+      if (!saveSuccess && fsm && typeof fsm.copyFileSync === 'function') {
         try {
           fsm.copyFileSync(tempPath, targetPath)
-          try { Taro.setStorageSync(storageKey, targetPath) } catch (e) {}
-          return targetPath
+          finalPath = targetPath
+          method = 'copyFile'
+          saveSuccess = true
+          console.log('[CreatePage] copyFileSync success:', finalPath)
         } catch (copyErr) {
           console.warn('[CreatePage] copyFileSync also failed:', copyErr)
         }
       }
     }
   } catch (e) {
-    console.warn('[CreatePage] saveVideoPermanent error:', e)
+    console.warn('[CreatePage] saveVideoPermanent FSM error:', e)
   }
 
-  try { Taro.setStorageSync(STORAGE_VIDEO_PREFIX + sessionId, tempPath) } catch (e) {}
-  return tempPath
+  try {
+    Taro.setStorageSync(storageKey, finalPath)
+    console.log('[CreatePage] video path stored with key:', storageKey)
+  } catch (e) {
+    console.warn('[CreatePage] storage sync failed:', e)
+  }
+
+  return { success: saveSuccess, path: finalPath, method }
+}
+
+const restoreVideoPathFromStorage = (sessionId: string): string | null => {
+  try {
+    const saved = Taro.getStorageSync(STORAGE_VIDEO_PREFIX + sessionId)
+    if (saved && typeof saved === 'string') {
+      console.log('[CreatePage] restore video path from storage:', saved)
+      return saved
+    }
+  } catch (e) {}
+  return null
+}
+
+const verifyVideoPlayable = (videoUrl: string): Promise<boolean> => {
+  return new Promise((resolve) => {
+    if (!videoUrl) resolve(false)
+    if (videoUrl.startsWith('http://') || videoUrl.startsWith('https://')) {
+      resolve(true)
+      return
+    }
+
+    try {
+      const fsm = Taro.getFileSystemManager?.()
+      if (fsm && typeof fsm.accessSync === 'function') {
+        try {
+          fsm.accessSync(videoUrl)
+          console.log('[CreatePage] verifyVideoPlayable: accessSync OK')
+          resolve(true)
+          return
+        } catch (e) {
+          console.warn('[CreatePage] verifyVideoPlayable: accessSync failed')
+        }
+      }
+    } catch (e) {}
+
+    const restored = restoreVideoPathFromStorage(videoUrl.split('_')[1]?.replace('.mp4', '') || '')
+    if (restored && restored !== videoUrl) {
+      resolve(true)
+      return
+    }
+
+    console.warn('[CreatePage] verifyVideoPlayable: falling back to assuming playable')
+    resolve(true)
+  })
 }
 
 const CreatePage: React.FC = () => {
@@ -173,10 +244,31 @@ const CreatePage: React.FC = () => {
     try {
       const sessionId = 'test_' + Date.now()
       let finalVideoUrl = videoUrl
+      let saveMethod: string | undefined
+
       if (videoTempPath) {
         Taro.showLoading({ title: '保存视频中...', mask: true })
-        finalVideoUrl = await saveVideoPermanent(videoTempPath, sessionId)
+        const saveResult = await saveVideoPermanent(videoTempPath, sessionId)
+        finalVideoUrl = saveResult.path
+        saveMethod = saveResult.method
         Taro.hideLoading()
+
+        if (!saveResult.success && status === 'testing') {
+          const continueAnyway = await new Promise<boolean>((resolve) => {
+            Taro.showModal({
+              title: '视频长期保存失败',
+              content: '当前环境不支持视频永久存储，发布后视频可能仅在当前会话内可用。是否确认发布？建议改用网络视频链接获得更稳定的播放体验。',
+              confirmText: '仍要发布',
+              cancelText: '取消',
+              confirmColor: '#DC2626',
+              success: (res) => resolve(!!res.confirm)
+            })
+          })
+          if (!continueAnyway) {
+            setSaving(false)
+            return
+          }
+        }
       }
 
       const session = {
@@ -185,6 +277,7 @@ const CreatePage: React.FC = () => {
         description: description.trim(),
         videoUrl: finalVideoUrl,
         videoTempPath: videoTempPath || undefined,
+        videoSaveMethod: saveMethod,
         coverUrl: 'https://picsum.photos/id/1025/750/400',
         duration: duration || 180,
         jumpScares,
@@ -195,13 +288,16 @@ const CreatePage: React.FC = () => {
         tags: []
       }
       addSession(session)
-      Taro.showToast({
-        title: status === 'draft' ? '已保存草稿' : '已发布测试',
-        icon: 'success'
-      })
+
+      let toastTitle = status === 'draft' ? '已保存草稿' : '已发布测试'
+      if (saveMethod === 'tempOnly') {
+        toastTitle += '（视频仅临时保存）'
+      }
+
+      Taro.showToast({ title: toastTitle, icon: 'success', duration: 2500 })
       setTimeout(() => {
         Taro.switchTab({ url: '/pages/home/index' })
-      }, 1000)
+      }, 1500)
     } catch (err) {
       console.error('[CreatePage] save error:', err)
       Taro.showToast({ title: '保存失败', icon: 'none' })

@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
+import Taro, { useDidShow, useDidHide } from '@tarojs/taro'
 import { useAppContext } from '@/store/AppContext'
 import PlayerTypeTag from '@/components/PlayerTypeTag'
 import ResultTagComponent from '@/components/ResultTag'
@@ -9,6 +10,7 @@ import styles from './index.module.scss'
 import classnames from 'classnames'
 
 const ALL_TYPES: (PlayerType | 'all')[] = ['all', 'veteran', 'newbie', 'story']
+const STORAGE_KEY_RESULT_FILTER = 'horror_result_filter'
 
 interface GroupStats {
   scaredRate: number
@@ -42,7 +44,37 @@ const calcJsTag = (scaredRate: number, cheapRate: number): ResultTag => {
 
 const ResultPage: React.FC = () => {
   const { sessions } = useAppContext()
-  const [selectedType, setSelectedType] = useState<PlayerType | 'all'>('all')
+  const [selectedType, setSelectedType] = useState<PlayerType | 'all'>(() => {
+    try {
+      const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTER)
+      if (saved && ALL_TYPES.includes(saved as any)) {
+        return saved as PlayerType | 'all'
+      }
+    } catch (e) {}
+    return 'all'
+  })
+
+  useDidShow(() => {
+    try {
+      const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTER)
+      if (saved && ALL_TYPES.includes(saved as any) && saved !== selectedType) {
+        setSelectedType(saved as PlayerType | 'all')
+      }
+    } catch (e) {}
+  })
+
+  useDidHide(() => {
+    try {
+      Taro.setStorageSync(STORAGE_KEY_RESULT_FILTER, selectedType)
+    } catch (e) {}
+  })
+
+  const handleTypeChange = (type: PlayerType | 'all') => {
+    setSelectedType(type)
+    try {
+      Taro.setStorageSync(STORAGE_KEY_RESULT_FILTER, type)
+    } catch (e) {}
+  }
 
   const completedSessions = useMemo(
     () => sessions.filter(s => s.results.length > 0),
@@ -249,7 +281,7 @@ const ResultPage: React.FC = () => {
               <View
                 key={t}
                 className={classnames(styles.typeTab, selectedType === t && styles.active)}
-                onClick={() => setSelectedType(t)}
+                onClick={() => handleTypeChange(t)}
               >
                 <Text className={styles.typeTabText}>
                   {t === 'all' ? '全部玩家' : PLAYER_TYPE_MAP[t as PlayerType].label}

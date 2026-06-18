@@ -15,12 +15,45 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null)
 
+const STORAGE_VIDEO_PREFIX = 'horror_video_'
+
+const restoreVideoPathForSession = (session: TestSession): TestSession => {
+  if (!session.videoUrl) return session
+  if (session.videoUrl.startsWith('http://') || session.videoUrl.startsWith('https://')) return session
+  if (session.videoSaveMethod === 'http') return session
+
+  try {
+    const fsm = Taro.getFileSystemManager?.()
+    if (fsm && typeof fsm.accessSync === 'function') {
+      try {
+        fsm.accessSync(session.videoUrl)
+        return session
+      } catch (e) {
+        console.warn('[AppContext] video path not accessible, trying restore:', session.id)
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const restored = Taro.getStorageSync(STORAGE_VIDEO_PREFIX + session.id)
+    if (restored && typeof restored === 'string' && restored !== session.videoUrl) {
+      console.log('[AppContext] restored video path for session:', session.id, restored)
+      return { ...session, videoUrl: restored }
+    }
+  } catch (e) {
+    console.warn('[AppContext] restore video path failed:', e)
+  }
+
+  return session
+}
+
 const loadSessionsFromStorage = (): TestSession[] => {
   try {
     const data = Taro.getStorageSync(STORAGE_KEY_SESSIONS)
     if (data && Array.isArray(data) && data.length > 0) {
-      console.log('[AppContext] loaded sessions from storage:', data.length)
-      return data as TestSession[]
+      const sessions = (data as TestSession[]).map(restoreVideoPathForSession)
+      console.log('[AppContext] loaded sessions from storage:', sessions.length)
+      return sessions
     }
   } catch (e) {
     console.error('[AppContext] load sessions error:', e)
