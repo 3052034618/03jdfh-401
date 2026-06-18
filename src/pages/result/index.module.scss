@@ -12,12 +12,25 @@
   margin-bottom: $spacing-md;
 }
 
+.summaryHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-md;
+}
+
+.resetBtn {
+  padding: $spacing-xs $spacing-sm;
+  background: rgba(124, 58, 237, 0.15);
+  border: 2rpx solid rgba(124, 58, 237, 0.4);
+  border-radius: $radius-round;
+}
+
 .summaryTitle {
   font-size: $font-size-lg;
   font-weight: $font-weight-bold;
   color: $color-text-primary;
   display: block;
-  margin-bottom: $spacing-md;
 }
 
 .summaryStats {

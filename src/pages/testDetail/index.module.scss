@@ -42,6 +42,124 @@
   flex-wrap: wrap;
 }
 
+.assetSection {
+  margin-bottom: $spacing-lg;
+  padding: 0 $page-padding;
+}
+
+.sectionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $spacing-md;
+}
+
+.sectionTitleInline {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.assetBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: $spacing-xs $spacing-sm;
+  border-radius: $radius-sm;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+}
+
+.assetWarn {
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  background: rgba(245, 158, 11, 0.1);
+  border: 2rpx solid rgba(245, 158, 11, 0.3);
+  border-radius: $radius-md;
+  margin-bottom: $spacing-md;
+}
+
+.assetWarnIcon {
+  font-size: 40rpx;
+  flex-shrink: 0;
+}
+
+.assetWarnTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: #F59E0B;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.assetWarnDesc {
+  font-size: $font-size-xs;
+  color: $color-text-secondary;
+  line-height: 1.5;
+}
+
+.assetActions {
+  display: flex;
+  gap: $spacing-sm;
+  margin-bottom: $spacing-sm;
+}
+
+.assetActionBtn {
+  flex: 1;
+  padding: $spacing-sm $spacing-md;
+  background: $color-bg-card;
+  border: 2rpx solid $color-border;
+  border-radius: $radius-md;
+  text-align: center;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-medium;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+}
+
+.urlRebind {
+  display: flex;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+  padding: $spacing-sm;
+  background: $color-bg-card;
+  border-radius: $radius-md;
+  border: 2rpx solid $color-border;
+}
+
+.urlInput {
+  flex: 1;
+  height: 72rpx;
+  padding: 0 $spacing-sm;
+  background: $color-bg-secondary;
+  border-radius: $radius-sm;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+}
+
+.confirmBtn {
+  padding: 0 $spacing-lg;
+  height: 72rpx;
+  background: linear-gradient(135deg, $color-primary 0%, $color-primary-light 100%);
+  border-radius: $radius-sm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.confirmBtnText {
+  color: $color-text-white;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+}
+
 .section {
   margin-bottom: $spacing-lg;
   padding: 0 $page-padding;
@@ -356,15 +474,10 @@
   margin-bottom: $spacing-sm;
   border: 2rpx solid transparent;
   transition: all $transition-fast;
-  cursor: pointer;
 
   &.jsSelected {
     border-color: $color-primary;
     background: color-mix(in srgb, $color-primary 8%, $color-bg-card);
-  }
-
-  &:active {
-    transform: scale(0.995);
   }
 }
 
@@ -409,6 +522,20 @@
   font-size: $font-size-xs;
   font-weight: $font-weight-semibold;
   flex-shrink: 0;
+}
+
+.expandBtn {
+  padding: $spacing-xs $spacing-sm;
+  background: $color-bg-secondary;
+  border-radius: $radius-xs;
+  color: $color-text-secondary;
+  font-size: $font-size-xs;
+  flex-shrink: 0;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.8;
+  }
 }
 
 .jsCompare {
@@ -490,6 +617,132 @@
   font-size: $font-size-md;
   font-weight: $font-weight-bold;
   display: block;
+}
+
+.breakdownWrap {
+  margin-top: $spacing-md;
+  padding-top: $spacing-md;
+  border-top: 2rpx solid $color-divider;
+}
+
+.breakdownTitle {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  display: block;
+  margin-bottom: $spacing-sm;
+}
+
+.breakdownRow {
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-sm;
+  margin-bottom: $spacing-xs;
+}
+
+.bdHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: $spacing-sm;
+}
+
+.bdPlayer {
+  display: flex;
+  align-items: center;
+  gap: $spacing-xs;
+}
+
+.bdDot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: 50%;
+}
+
+.bdCounts {
+  display: flex;
+  font-size: 22rpx;
+  color: $color-text-secondary;
+}
+
+.bdSubTitle {
+  font-size: 22rpx;
+  color: $color-text-tertiary;
+  display: block;
+  margin: $spacing-xs 0 $spacing-xs;
+}
+
+.distBars {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: $spacing-xs;
+  height: 120rpx;
+  margin-bottom: $spacing-sm;
+  padding: 0 $spacing-xs;
+}
+
+.distBarCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.distBar {
+  width: 100%;
+  flex: 1;
+  background: $color-bg-page;
+  border-radius: $radius-xs $radius-xs 0 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.distBarFill {
+  width: 100%;
+  border-radius: $radius-xs $radius-xs 0 0;
+  transition: height $transition-slow;
+}
+
+.distLabel {
+  font-size: 20rpx;
+  color: $color-text-tertiary;
+  margin-top: 4rpx;
+  font-weight: 600;
+}
+
+.distCount {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+  opacity: 0.7;
+}
+
+.bdPostMetrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: $spacing-xs;
+}
+
+.bdPostItem {
+  background: $color-bg-page;
+  border-radius: $radius-sm;
+  padding: $spacing-xs;
+  text-align: center;
+}
+
+.bdPostLabel {
+  font-size: 18rpx;
+  color: $color-text-tertiary;
+  display: block;
+  margin-bottom: 2rpx;
+}
+
+.bdPostVal {
+  font-size: $font-size-sm;
+  font-weight: $font-weight-bold;
 }
 
 .footerBar {

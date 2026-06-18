@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import { useAppContext } from '@/store/AppContext'
 import TestCard from '@/components/TestCard'
@@ -15,18 +15,32 @@ const FILTERS: { key: FilterType; label: string }[] = [
   { key: 'draft', label: '草稿' }
 ]
 
+const isVideoReusable = (s: TestSession): boolean => {
+  if (!s.videoUrl) return false
+  if (s.videoUrl.startsWith('http://') || s.videoUrl.startsWith('https://')) return true
+  return s.videoSaveMethod === 'saveFile' || s.videoSaveMethod === 'copyFile'
+}
+
 const HomePage: React.FC = () => {
   const { sessions } = useAppContext()
   const [filter, setFilter] = useState<FilterType>('all')
 
+  const visibleSessions = useMemo(() => {
+    return sessions.filter(s => {
+      if (s.status === 'draft') return true
+      if (s.status === 'testing' && !isVideoReusable(s)) return false
+      return true
+    })
+  }, [sessions])
+
   const filteredSessions = filter === 'all'
-    ? sessions
-    : sessions.filter(s => s.status === filter)
+    ? visibleSessions
+    : visibleSessions.filter(s => s.status === filter)
 
   const stats = {
-    total: sessions.length,
-    testing: sessions.filter(s => s.status === 'testing').length,
-    completed: sessions.filter(s => s.status === 'completed').length
+    total: visibleSessions.length,
+    testing: visibleSessions.filter(s => s.status === 'testing').length,
+    completed: visibleSessions.filter(s => s.status === 'completed').length
   }
 
   return (

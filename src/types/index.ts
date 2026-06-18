@@ -88,3 +88,21 @@ export const formatDate = (timestamp: number): string => {
   const d = date.getDate().toString().padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+export type VideoAssetStatus = 'http_ok' | 'local_saved' | 'local_temp' | 'missing' | 'unknown'
+
+export const getVideoStatusLabel = (status: VideoAssetStatus): { label: string; color: string; bg: string; desc: string } => {
+  switch (status) {
+    case 'http_ok':
+      return { label: '网络视频', color: '#10B981', bg: 'rgba(16,185,129,0.15)', desc: '稳定可复用' }
+    case 'local_saved':
+      return { label: '本地已保存', color: '#7C3AED', bg: 'rgba(124,58,237,0.15)', desc: '本机持久化存储' }
+    case 'local_temp':
+      return { label: '临时缓存', color: '#F59E0B', bg: 'rgba(245,158,11,0.15)', desc: '仅当前会话可用' }
+    case 'missing':
+      return { label: '已失效', color: '#DC2626', bg: 'rgba(220,38,38,0.15)', desc: '无法播放，需重新绑定' }
+    case 'unknown':
+    default:
+      return { label: '未知', color: '#64748B', bg: 'rgba(100,116,139,0.15)', desc: '请检查视频链接' }
+  }
+}

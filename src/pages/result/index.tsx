@@ -1,16 +1,39 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow, useDidHide } from '@tarojs/taro'
 import { useAppContext } from '@/store/AppContext'
 import PlayerTypeTag from '@/components/PlayerTypeTag'
 import ResultTagComponent from '@/components/ResultTag'
-import type { TestSession, PlayerType, JumpScarePoint, ResultTag, PostFeedbackItem, PreFeedbackItem } from '@/types'
+import type { TestSession, PlayerType, JumpScareType, JumpScarePoint, ResultTag, PostFeedbackItem, PreFeedbackItem } from '@/types'
 import { PLAYER_TYPE_MAP, JUMP_SCARE_TYPE_MAP, RESULT_TAG_MAP, formatTime } from '@/types'
 import styles from './index.module.scss'
 import classnames from 'classnames'
 
-const ALL_TYPES: (PlayerType | 'all')[] = ['all', 'veteran', 'newbie', 'story']
-const STORAGE_KEY_RESULT_FILTER = 'horror_result_filter'
+const ALL_PLAYER_TYPES: (PlayerType | 'all')[] = ['all', 'veteran', 'newbie', 'story']
+const ALL_JS_TYPES: (JumpScareType | 'all')[] = ['all', 'volume', 'visual', 'chase', 'trap']
+const STORAGE_KEY_RESULT_FILTERS = 'horror_result_filters_v2'
+
+interface FilterState {
+  sessionId: string | 'all'
+  playerType: PlayerType | 'all'
+  jsType: JumpScareType | 'all'
+}
+
+const defaultFilters: FilterState = {
+  sessionId: 'all',
+  playerType: 'all',
+  jsType: 'all'
+}
+
+const loadFilters = (): FilterState => {
+  try {
+    const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTERS)
+    if (saved && typeof saved === 'object') {
+      return { ...defaultFilters, ...saved }
+    }
+  } catch (e) {}
+  return { ...defaultFilters }
+}
 
 interface GroupStats {
   scaredRate: number
@@ -44,36 +67,28 @@ const calcJsTag = (scaredRate: number, cheapRate: number): ResultTag => {
 
 const ResultPage: React.FC = () => {
   const { sessions } = useAppContext()
-  const [selectedType, setSelectedType] = useState<PlayerType | 'all'>(() => {
-    try {
-      const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTER)
-      if (saved && ALL_TYPES.includes(saved as any)) {
-        return saved as PlayerType | 'all'
-      }
-    } catch (e) {}
-    return 'all'
-  })
+  const [filters, setFilters] = useState<FilterState>(loadFilters)
+
+  const persistFilters = (next: FilterState) => {
+    setFilters(next)
+    try { Taro.setStorageSync(STORAGE_KEY_RESULT_FILTERS, next) } catch (e) {}
+  }
 
   useDidShow(() => {
     try {
-      const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTER)
-      if (saved && ALL_TYPES.includes(saved as any) && saved !== selectedType) {
-        setSelectedType(saved as PlayerType | 'all')
+      const saved = Taro.getStorageSync(STORAGE_KEY_RESULT_FILTERS)
+      if (saved && typeof saved === 'object') {
+        setFilters(prev => ({ ...prev, ...saved }))
       }
     } catch (e) {}
   })
 
   useDidHide(() => {
-    try {
-      Taro.setStorageSync(STORAGE_KEY_RESULT_FILTER, selectedType)
-    } catch (e) {}
+    try { Taro.setStorageSync(STORAGE_KEY_RESULT_FILTERS, filters) } catch (e) {}
   })
 
-  const handleTypeChange = (type: PlayerType | 'all') => {
-    setSelectedType(type)
-    try {
-      Taro.setStorageSync(STORAGE_KEY_RESULT_FILTER, type)
-    } catch (e) {}
+  const setFilter = <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
+    persistFilters({ ...filters, [key]: value })
   }
 
   const completedSessions = useMemo(
@@ -81,23 +96,26 @@ const ResultPage: React.FC = () => {
     [sessions]
   )
 
-  const filterResults = (session: TestSession) => {
-    if (selectedType === 'all') return session.results
-    return session.results.filter(r => r.playerType === selectedType)
+  const filterableSessions = useMemo(() => {
+    if (filters.sessionId === 'all') return completedSessions
+    return completedSessions.filter(s => s.id === filters.sessionId)
+  }, [completedSessions, filters.sessionId])
+
+  const filterPlayerResults = (session: TestSession) => {
+    if (filters.playerType === 'all') return session.results
+    return session.results.filter(r => r.playerType === filters.playerType)
+  }
+
+  const filterJumpScare = (js: JumpScarePoint): boolean => {
+    return filters.jsType === 'all' || js.type === filters.jsType
   }
 
   const overallStats = useMemo((): GroupStats => {
-    let totalScared = 0
-    let totalContinue = 0
-    let totalCheap = 0
-    let totalStory = 0
-    let totalExpectSum = 0
-    let postCount = 0
-    let preCount = 0
-    let jsCount = 0
+    let totalScared = 0, totalContinue = 0, totalCheap = 0, totalStory = 0
+    let totalExpectSum = 0, postCount = 0, preCount = 0, jsCount = 0
 
-    completedSessions.forEach(session => {
-      const results = filterResults(session)
+    filterableSessions.forEach(session => {
+      const results = filterPlayerResults(session)
       results.forEach(result => {
         result.feedbacks.forEach(fb => {
           if (fb.post) {
@@ -107,13 +125,12 @@ const ResultPage: React.FC = () => {
             if (fb.post.isCheap) totalCheap++
             if (fb.post.affectStory) totalStory++
           }
-          if (fb.pre) {
-            preCount++
-            totalExpectSum += fb.pre.expectScared
-          }
+          if (fb.pre) { preCount++; totalExpectSum += fb.pre.expectScared }
         })
       })
-      jsCount += session.jumpScares.length
+      session.jumpScares.forEach(js => {
+        if (filterJumpScare(js)) jsCount++
+      })
     })
 
     return {
@@ -125,20 +142,15 @@ const ResultPage: React.FC = () => {
       sampleCount: postCount,
       jsCount
     }
-  }, [completedSessions, selectedType])
+  }, [filterableSessions, filters.playerType, filters.jsType])
 
   const playerGroups = useMemo(() => {
     const types: PlayerType[] = ['veteran', 'newbie', 'story']
     return types.map(type => {
-      let totalScared = 0
-      let totalContinue = 0
-      let totalCheap = 0
-      let totalStory = 0
-      let postCount = 0
-      let preCount = 0
-      let expectSum = 0
+      let totalScared = 0, totalContinue = 0, totalCheap = 0, totalStory = 0
+      let postCount = 0, preCount = 0, expectSum = 0
 
-      completedSessions.forEach(session => {
+      filterableSessions.forEach(session => {
         session.results
           .filter(r => r.playerType === type)
           .forEach(result => {
@@ -150,10 +162,7 @@ const ResultPage: React.FC = () => {
                 if (fb.post.isCheap) totalCheap++
                 if (fb.post.affectStory) totalStory++
               }
-              if (fb.pre) {
-                preCount++
-                expectSum += fb.pre.expectScared
-              }
+              if (fb.pre) { preCount++; expectSum += fb.pre.expectScared }
             })
           })
       })
@@ -171,59 +180,48 @@ const ResultPage: React.FC = () => {
         }
       }
     })
-  }, [completedSessions])
+  }, [filterableSessions])
 
   const jsAnalyses = useMemo((): JsAnalysis[] => {
     const analyses: JsAnalysis[] = []
 
-    completedSessions.forEach(session => {
-      const filteredResults = filterResults(session)
+    filterableSessions.forEach(session => {
+      const filteredResults = filterPlayerResults(session)
 
       session.jumpScares.forEach(js => {
+        if (!filterJumpScare(js)) return
+
         const matched: { pre?: PreFeedbackItem; post?: PostFeedbackItem }[] = []
         filteredResults.forEach(result => {
           const fb = result.feedbacks.find(f => f.jumpScareId === js.id)
-          if (fb && (fb.pre || fb.post)) {
-            matched.push({ pre: fb.pre, post: fb.post })
-          }
+          if (fb && (fb.pre || fb.post)) matched.push({ pre: fb.pre, post: fb.post })
         })
 
         const postList = matched.filter(m => m.post).map(m => m.post!)
         const preList = matched.filter(m => m.pre).map(m => m.pre!)
-
         if (postList.length === 0 && preList.length === 0) return
-
-        const scaredRate = postList.length > 0
-          ? postList.filter(p => p.scared).length / postList.length
-          : 0
-        const cheapRate = postList.length > 0
-          ? postList.filter(p => p.isCheap).length / postList.length
-          : 0
-        const continueRate = postList.length > 0
-          ? postList.filter(p => p.wantContinue).length / postList.length
-          : 0
-        const avgExpect = preList.length > 0
-          ? preList.reduce((sum, p) => sum + p.expectScared, 0) / preList.length
-          : 0
 
         analyses.push({
           sessionId: session.id,
           sessionTitle: session.title,
           jumpScare: js,
-          scaredRate,
-          cheapRate,
-          continueRate,
-          avgExpect,
+          scaredRate: postList.length > 0 ? postList.filter(p => p.scared).length / postList.length : 0,
+          cheapRate: postList.length > 0 ? postList.filter(p => p.isCheap).length / postList.length : 0,
+          continueRate: postList.length > 0 ? postList.filter(p => p.wantContinue).length / postList.length : 0,
+          avgExpect: preList.length > 0 ? preList.reduce((sum, p) => sum + p.expectScared, 0) / preList.length : 0,
           sampleCount: postList.length,
           preCount: preList.length,
           postCount: postList.length,
-          tag: calcJsTag(scaredRate, cheapRate)
+          tag: calcJsTag(
+            postList.length > 0 ? postList.filter(p => p.scared).length / postList.length : 0,
+            postList.length > 0 ? postList.filter(p => p.isCheap).length / postList.length : 0
+          )
         })
       })
     })
 
     return analyses.sort((a, b) => b.scaredRate - a.scaredRate)
-  }, [completedSessions, selectedType])
+  }, [filterableSessions, filters.playerType, filters.jsType])
 
   const renderBar = (rate: number, color: string) => (
     <View className={styles.metricBar}>
@@ -239,11 +237,20 @@ const ResultPage: React.FC = () => {
     </View>
   )
 
+  const hasActiveFilter = filters.sessionId !== 'all' || filters.playerType !== 'all' || filters.jsType !== 'all'
+
   return (
     <ScrollView scrollY className="pageContainer">
       <View className={styles.container}>
         <View className={styles.summaryCard}>
-          <Text className={styles.summaryTitle}>整体数据概览</Text>
+          <View className={styles.summaryHeader}>
+            <Text className={styles.summaryTitle}>整体数据概览</Text>
+            {hasActiveFilter && (
+              <View className={styles.resetBtn} onClick={() => persistFilters({ ...defaultFilters })}>
+                <Text style={{ color: '#7C3AED', fontSize: 22 }}>重置筛选</Text>
+              </View>
+            )}
+          </View>
           <View className={styles.summaryStats}>
             <View className={styles.summaryStat}>
               <Text className={styles.summaryNum} style={{ color: '#DC2626' }}>
@@ -267,24 +274,62 @@ const ResultPage: React.FC = () => {
           <View className={styles.summaryExtra}>
             <Text className={styles.summaryExtraText}>
               样本: <Text style={{ color: '#F1F5F9', fontWeight: 600 }}>{overallStats.sampleCount}</Text> 条反馈 ·
-              预判均值: <Text style={{ color: '#F59E0B', fontWeight: 600 }}>{overallStats.avgExpect.toFixed(1)}</Text> / 5
+              预判均值: <Text style={{ color: '#F59E0B', fontWeight: 600 }}>{overallStats.avgExpect.toFixed(1)}</Text> / 5 ·
+              跳吓点: <Text style={{ color: '#7C3AED', fontWeight: 600 }}>{overallStats.jsCount}</Text>
             </Text>
           </View>
         </View>
 
         <View className={styles.section}>
-          <View className={styles.sectionHeader}>
-            <Text className={styles.sectionTitle}>按玩家类型筛选</Text>
-          </View>
+          <Text className={styles.sectionTitle}>按测试筛选</Text>
           <View className={styles.typeTabs}>
-            {ALL_TYPES.map(t => (
+            <View
+              className={classnames(styles.typeTab, filters.sessionId === 'all' && styles.active)}
+              onClick={() => setFilter('sessionId', 'all')}
+            >
+              <Text className={styles.typeTabText}>全部测试</Text>
+            </View>
+            {completedSessions.map(s => (
+              <View
+                key={s.id}
+                className={classnames(styles.typeTab, filters.sessionId === s.id && styles.active)}
+                onClick={() => setFilter('sessionId', s.id)}
+              >
+                <Text className={styles.typeTabText}>{s.title}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View className={styles.section}>
+          <Text className={styles.sectionTitle}>按跳吓类型筛选</Text>
+          <View className={styles.typeTabs}>
+            {ALL_JS_TYPES.map(t => {
+              const info = t === 'all' ? { label: '全部类型' } : JUMP_SCARE_TYPE_MAP[t]
+              return (
+                <View
+                  key={t}
+                  className={classnames(styles.typeTab, filters.jsType === t && styles.active)}
+                  onClick={() => setFilter('jsType', t)}
+                >
+                  <Text className={styles.typeTabText}>{info.label}</Text>
+                </View>
+              )
+            })}
+          </View>
+        </View>
+
+        <View className={styles.section}>
+          <Text className={styles.sectionTitle}>按玩家类型筛选</Text>
+          <View className={styles.typeTabs}>
+            {ALL_PLAYER_TYPES.map(t => (
               <View
                 key={t}
-                className={classnames(styles.typeTab, selectedType === t && styles.active)}
-                onClick={() => handleTypeChange(t)}
+                className={classnames(styles.typeTab, filters.playerType === t && styles.active)}
+                onClick={() => setFilter('playerType', t)}
               >
                 <Text className={styles.typeTabText}>
-                  {t === 'all' ? '全部玩家' : PLAYER_TYPE_MAP[t as PlayerType].label}
+                  {t === 'all' ? '全部玩家' : PLAYER_TYPE_MAP[t].label}
                 </Text>
               </View>
             ))}
@@ -332,10 +377,10 @@ const ResultPage: React.FC = () => {
           {jsAnalyses.length === 0 ? (
             <View style={{ padding: 48, textAlign: 'center' }}>
               <Text style={{ fontSize: 48, opacity: 0.3, display: 'block', marginBottom: 16 }}>📊</Text>
-              <Text style={{ fontSize: 28, color: '#64748B' }}>暂无分析数据</Text>
+              <Text style={{ fontSize: 28, color: '#64748B' }}>暂无符合筛选条件的数据</Text>
             </View>
           ) : (
-            jsAnalyses.slice(0, 8).map(analysis => {
+            jsAnalyses.slice(0, 12).map(analysis => {
               const js = analysis.jumpScare
               const typeInfo = JUMP_SCARE_TYPE_MAP[js.type]
               const tagInfo = RESULT_TAG_MAP[analysis.tag]

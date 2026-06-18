@@ -254,19 +254,28 @@ const CreatePage: React.FC = () => {
         Taro.hideLoading()
 
         if (!saveResult.success && status === 'testing') {
-          const continueAnyway = await new Promise<boolean>((resolve) => {
+          const userChoice = await new Promise<'draft' | 'retry' | 'cancel'>((resolve) => {
             Taro.showModal({
-              title: '视频长期保存失败',
-              content: '当前环境不支持视频永久存储，发布后视频可能仅在当前会话内可用。是否确认发布？建议改用网络视频链接获得更稳定的播放体验。',
-              confirmText: '仍要发布',
+              title: '素材不稳定，无法发布',
+              content: '当前环境不支持视频永久存储，发布后无法保证其他玩家能播放。可选操作：\n\n· 先存草稿 · 改用网络视频链接 · 取消',
+              confirmText: '先存草稿',
               cancelText: '取消',
-              confirmColor: '#DC2626',
-              success: (res) => resolve(!!res.confirm)
+              confirmColor: '#7C3AED',
+              success: (res) => {
+                if (res.confirm) {
+                  resolve('draft')
+                } else {
+                  resolve('cancel')
+                }
+              }
             })
           })
-          if (!continueAnyway) {
+          if (userChoice === 'cancel') {
             setSaving(false)
             return
+          }
+          if (userChoice === 'draft') {
+            status = 'draft'
           }
         }
       }
