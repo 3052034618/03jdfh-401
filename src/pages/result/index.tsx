@@ -3,7 +3,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
 import { useAppContext } from '@/store/AppContext'
 import PlayerTypeTag from '@/components/PlayerTypeTag'
 import ResultTagComponent from '@/components/ResultTag'
-import type { TestSession, PlayerType, FeedbackItem, JumpScarePoint, ResultTag } from '@/types'
+import type { TestSession, PlayerType, JumpScarePoint, ResultTag, PostFeedbackItem, PreFeedbackItem } from '@/types'
 import { PLAYER_TYPE_MAP, JUMP_SCARE_TYPE_MAP, RESULT_TAG_MAP, formatTime } from '@/types'
 import styles from './index.module.scss'
 import classnames from 'classnames'
@@ -15,28 +15,23 @@ interface GroupStats {
   continueRate: number
   cheapRate: number
   storyAffectRate: number
-  count: number
+  avgExpect: number
+  sampleCount: number
+  jsCount: number
 }
 
 interface JsAnalysis {
+  sessionId: string
+  sessionTitle: string
   jumpScare: JumpScarePoint
   scaredRate: number
   cheapRate: number
   continueRate: number
+  avgExpect: number
+  sampleCount: number
+  preCount: number
+  postCount: number
   tag: ResultTag
-}
-
-const calcGroupStats = (feedbacks: FeedbackItem[]): GroupStats => {
-  if (feedbacks.length === 0) {
-    return { scaredRate: 0, continueRate: 0, cheapRate: 0, storyAffectRate: 0, count: 0 }
-  }
-  return {
-    count: feedbacks.length,
-    scaredRate: feedbacks.filter(f => f.scared).length / feedbacks.length,
-    continueRate: feedbacks.filter(f => f.wantContinue).length / feedbacks.length,
-    cheapRate: feedbacks.filter(f => f.isCheap).length / feedbacks.length,
-    storyAffectRate: feedbacks.filter(f => f.affectStory).length / feedbacks.length
-  }
 }
 
 const calcJsTag = (scaredRate: number, cheapRate: number): ResultTag => {
@@ -49,46 +44,152 @@ const ResultPage: React.FC = () => {
   const { sessions } = useAppContext()
   const [selectedType, setSelectedType] = useState<PlayerType | 'all'>('all')
 
-  const completedSessions = useMemo(() => sessions.filter(s => s.results.length > 0), [sessions])
+  const completedSessions = useMemo(
+    () => sessions.filter(s => s.results.length > 0),
+    [sessions]
+  )
 
-  const allFeedbacks = useMemo(() => {
-    let list = completedSessions.flatMap(s => s.results.flatMap(r => r.feedbacks.map(f => ({ ...f, playerType: (s.results.find(pr => pr.feedbacks.includes(f))?.playerType) as PlayerType }))))
-    if (selectedType !== 'all') {
-      list = list.filter(f => f.playerType === selectedType)
+  const filterResults = (session: TestSession) => {
+    if (selectedType === 'all') return session.results
+    return session.results.filter(r => r.playerType === selectedType)
+  }
+
+  const overallStats = useMemo((): GroupStats => {
+    let totalScared = 0
+    let totalContinue = 0
+    let totalCheap = 0
+    let totalStory = 0
+    let totalExpectSum = 0
+    let postCount = 0
+    let preCount = 0
+    let jsCount = 0
+
+    completedSessions.forEach(session => {
+      const results = filterResults(session)
+      results.forEach(result => {
+        result.feedbacks.forEach(fb => {
+          if (fb.post) {
+            postCount++
+            if (fb.post.scared) totalScared++
+            if (fb.post.wantContinue) totalContinue++
+            if (fb.post.isCheap) totalCheap++
+            if (fb.post.affectStory) totalStory++
+          }
+          if (fb.pre) {
+            preCount++
+            totalExpectSum += fb.pre.expectScared
+          }
+        })
+      })
+      jsCount += session.jumpScares.length
+    })
+
+    return {
+      scaredRate: postCount > 0 ? totalScared / postCount : 0,
+      continueRate: postCount > 0 ? totalContinue / postCount : 0,
+      cheapRate: postCount > 0 ? totalCheap / postCount : 0,
+      storyAffectRate: postCount > 0 ? totalStory / postCount : 0,
+      avgExpect: preCount > 0 ? totalExpectSum / preCount : 0,
+      sampleCount: postCount,
+      jsCount
     }
-    return list
   }, [completedSessions, selectedType])
-
-  const overallStats = useMemo(() => calcGroupStats(allFeedbacks as any), [allFeedbacks])
 
   const playerGroups = useMemo(() => {
     const types: PlayerType[] = ['veteran', 'newbie', 'story']
     return types.map(type => {
-      const groupFeedbacks = allFeedbacks.filter(f => (f as any).playerType === type) as FeedbackItem[]
-      return { type, stats: calcGroupStats(groupFeedbacks) }
+      let totalScared = 0
+      let totalContinue = 0
+      let totalCheap = 0
+      let totalStory = 0
+      let postCount = 0
+      let preCount = 0
+      let expectSum = 0
+
+      completedSessions.forEach(session => {
+        session.results
+          .filter(r => r.playerType === type)
+          .forEach(result => {
+            result.feedbacks.forEach(fb => {
+              if (fb.post) {
+                postCount++
+                if (fb.post.scared) totalScared++
+                if (fb.post.wantContinue) totalContinue++
+                if (fb.post.isCheap) totalCheap++
+                if (fb.post.affectStory) totalStory++
+              }
+              if (fb.pre) {
+                preCount++
+                expectSum += fb.pre.expectScared
+              }
+            })
+          })
+      })
+
+      return {
+        type,
+        stats: {
+          scaredRate: postCount > 0 ? totalScared / postCount : 0,
+          continueRate: postCount > 0 ? totalContinue / postCount : 0,
+          cheapRate: postCount > 0 ? totalCheap / postCount : 0,
+          storyAffectRate: postCount > 0 ? totalStory / postCount : 0,
+          avgExpect: preCount > 0 ? expectSum / preCount : 0,
+          sampleCount: postCount,
+          jsCount: 0
+        }
+      }
     })
-  }, [allFeedbacks])
+  }, [completedSessions])
 
   const jsAnalyses = useMemo((): JsAnalysis[] => {
     const analyses: JsAnalysis[] = []
+
     completedSessions.forEach(session => {
+      const filteredResults = filterResults(session)
+
       session.jumpScares.forEach(js => {
-        const jsFeedbacks = session.results
-          .filter(r => selectedType === 'all' || r.playerType === selectedType)
-          .flatMap(r => r.feedbacks.filter(f => f.jumpScareId === js.id))
-        if (jsFeedbacks.length === 0) return
-        const scaredRate = jsFeedbacks.filter(f => f.scared).length / jsFeedbacks.length
-        const cheapRate = jsFeedbacks.filter(f => f.isCheap).length / jsFeedbacks.length
-        const continueRate = jsFeedbacks.filter(f => f.wantContinue).length / jsFeedbacks.length
+        const matched: { pre?: PreFeedbackItem; post?: PostFeedbackItem }[] = []
+        filteredResults.forEach(result => {
+          const fb = result.feedbacks.find(f => f.jumpScareId === js.id)
+          if (fb && (fb.pre || fb.post)) {
+            matched.push({ pre: fb.pre, post: fb.post })
+          }
+        })
+
+        const postList = matched.filter(m => m.post).map(m => m.post!)
+        const preList = matched.filter(m => m.pre).map(m => m.pre!)
+
+        if (postList.length === 0 && preList.length === 0) return
+
+        const scaredRate = postList.length > 0
+          ? postList.filter(p => p.scared).length / postList.length
+          : 0
+        const cheapRate = postList.length > 0
+          ? postList.filter(p => p.isCheap).length / postList.length
+          : 0
+        const continueRate = postList.length > 0
+          ? postList.filter(p => p.wantContinue).length / postList.length
+          : 0
+        const avgExpect = preList.length > 0
+          ? preList.reduce((sum, p) => sum + p.expectScared, 0) / preList.length
+          : 0
+
         analyses.push({
+          sessionId: session.id,
+          sessionTitle: session.title,
           jumpScare: js,
           scaredRate,
           cheapRate,
           continueRate,
+          avgExpect,
+          sampleCount: postList.length,
+          preCount: preList.length,
+          postCount: postList.length,
           tag: calcJsTag(scaredRate, cheapRate)
         })
       })
     })
+
     return analyses.sort((a, b) => b.scaredRate - a.scaredRate)
   }, [completedSessions, selectedType])
 
@@ -131,6 +232,12 @@ const ResultPage: React.FC = () => {
               <Text className={styles.summaryLabel}>觉得廉价</Text>
             </View>
           </View>
+          <View className={styles.summaryExtra}>
+            <Text className={styles.summaryExtraText}>
+              样本: <Text style={{ color: '#F1F5F9', fontWeight: 600 }}>{overallStats.sampleCount}</Text> 条反馈 ·
+              预判均值: <Text style={{ color: '#F59E0B', fontWeight: 600 }}>{overallStats.avgExpect.toFixed(1)}</Text> / 5
+            </Text>
+          </View>
         </View>
 
         <View className={styles.section}>
@@ -165,9 +272,11 @@ const ResultPage: React.FC = () => {
                   <View className={styles.groupLeft}>
                     <PlayerTypeTag type={type} size="md" />
                   </View>
-                  <View className={styles.groupCount}>{stats.count} 条反馈</View>
+                  <View className={styles.groupCount}>
+                    {stats.sampleCount} 条反馈 · 预判 {stats.avgExpect.toFixed(1)}
+                  </View>
                 </View>
-                {stats.count === 0 ? (
+                {stats.sampleCount === 0 ? (
                   <Text style={{ fontSize: 24, color: '#64748B' }}>暂无该类型玩家数据</Text>
                 ) : (
                   <View className={styles.metricList}>
@@ -194,14 +303,15 @@ const ResultPage: React.FC = () => {
               <Text style={{ fontSize: 28, color: '#64748B' }}>暂无分析数据</Text>
             </View>
           ) : (
-            jsAnalyses.slice(0, 6).map(analysis => {
+            jsAnalyses.slice(0, 8).map(analysis => {
               const js = analysis.jumpScare
               const typeInfo = JUMP_SCARE_TYPE_MAP[js.type]
               const tagInfo = RESULT_TAG_MAP[analysis.tag]
               return (
-                <View key={js.id} className={styles.jsResultCard}>
+                <View key={`${analysis.sessionId}-${js.id}`} className={styles.jsResultCard}>
                   <View className={styles.jsHeader}>
                     <View className={styles.jsLeft}>
+                      <Text className={styles.jsSession}>{analysis.sessionTitle}</Text>
                       <Text className={styles.jsTime}>{formatTime(js.time)}</Text>
                       <View className={styles.jsType} style={{ backgroundColor: typeInfo.color }}>
                         {typeInfo.label}
@@ -225,6 +335,12 @@ const ResultPage: React.FC = () => {
                       </Text>
                     </View>
                     <View className={styles.jsMetric}>
+                      <Text className={styles.jsMetricLabel}>预判均值</Text>
+                      <Text className={styles.jsMetricVal} style={{ color: '#F59E0B' }}>
+                        {analysis.preCount > 0 ? analysis.avgExpect.toFixed(1) : '-'}
+                      </Text>
+                    </View>
+                    <View className={styles.jsMetric}>
                       <Text className={styles.jsMetricLabel}>廉价感</Text>
                       <Text className={styles.jsMetricVal} style={{ color: '#F59E0B' }}>
                         {Math.round(analysis.cheapRate * 100)}%
@@ -237,9 +353,15 @@ const ResultPage: React.FC = () => {
                       </Text>
                     </View>
                     <View className={styles.jsMetric}>
-                      <Text className={styles.jsMetricLabel}>样本数</Text>
+                      <Text className={styles.jsMetricLabel}>感受样本</Text>
                       <Text className={styles.jsMetricVal} style={{ color: '#7C3AED' }}>
-                        N={allFeedbacks.length || '-'}
+                        N={analysis.postCount}
+                      </Text>
+                    </View>
+                    <View className={styles.jsMetric}>
+                      <Text className={styles.jsMetricLabel}>预判样本</Text>
+                      <Text className={styles.jsMetricVal} style={{ color: '#8B5CF6' }}>
+                        N={analysis.preCount}
                       </Text>
                     </View>
                   </View>

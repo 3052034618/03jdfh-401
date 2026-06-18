@@ -9,9 +9,16 @@ export interface JumpScarePoint {
   time: number
   type: JumpScareType
   description?: string
+  preTime?: number
 }
 
-export interface FeedbackItem {
+export interface PreFeedbackItem {
+  jumpScareId: string
+  expectScared: number
+  timestamp: number
+}
+
+export interface PostFeedbackItem {
   jumpScareId: string
   scared: boolean
   wantContinue: boolean
@@ -20,9 +27,15 @@ export interface FeedbackItem {
   timestamp: number
 }
 
+export interface JumpScareFeedback {
+  jumpScareId: string
+  pre?: PreFeedbackItem
+  post?: PostFeedbackItem
+}
+
 export interface PlayerResult {
   playerType: PlayerType
-  feedbacks: FeedbackItem[]
+  feedbacks: JumpScareFeedback[]
   completedAt: number
 }
 
@@ -31,6 +44,7 @@ export interface TestSession {
   title: string
   description: string
   videoUrl: string
+  videoTempPath?: string
   coverUrl: string
   duration: number
   jumpScares: JumpScarePoint[]

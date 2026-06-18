@@ -1,0 +1,184 @@
+@use '@/styles/variables.scss' as *;
+
+.mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: $page-padding;
+}
+
+.container {
+  width: 100%;
+  max-width: $max-content-width;
+  background: $color-bg-card;
+  border-radius: $radius-xl;
+  padding: $spacing-xl;
+  box-shadow: $shadow-popup;
+  border: 2rpx solid rgba(245, 158, 11, 0.3);
+}
+
+.header {
+  text-align: center;
+  margin-bottom: $spacing-md;
+}
+
+.preBadge {
+  display: inline-block;
+  padding: 6rpx 20rpx;
+  background: rgba(245, 158, 11, 0.15);
+  color: $color-warning;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  border-radius: $radius-round;
+  margin-bottom: $spacing-sm;
+}
+
+.subtitle {
+  font-size: $font-size-md;
+  color: $color-text-secondary;
+  display: block;
+}
+
+.jsInfo {
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-md;
+  margin-bottom: $spacing-lg;
+  text-align: center;
+}
+
+.typeBadge {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border-radius: $radius-sm;
+  color: $color-text-white;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  margin-bottom: $spacing-xs;
+}
+
+.jsDesc {
+  display: block;
+  color: $color-text-primary;
+  font-size: $font-size-md;
+  font-weight: $font-weight-medium;
+  margin-bottom: $spacing-xs;
+}
+
+.timeLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.timeNum {
+  color: $color-warning;
+  font-weight: $font-weight-semibold;
+}
+
+.question {
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+  display: block;
+  text-align: center;
+  margin-bottom: $spacing-md;
+}
+
+.levelRow {
+  display: flex;
+  gap: $spacing-xs;
+  margin-bottom: $spacing-lg;
+}
+
+.levelBtn {
+  flex: 1;
+  background: $color-bg-secondary;
+  border-radius: $radius-md;
+  padding: $spacing-sm $spacing-xs;
+  text-align: center;
+  border: 2rpx solid transparent;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &.active {
+    background: rgba(124, 58, 237, 0.15);
+    border-color: $color-primary;
+  }
+}
+
+.levelNum {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-bold;
+  color: $color-primary;
+  display: block;
+  margin-bottom: 4rpx;
+}
+
+.levelLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  display: block;
+}
+
+.footer {
+  display: flex;
+  gap: $spacing-sm;
+}
+
+.skipBtn {
+  height: $button-height-lg;
+  padding: 0 $spacing-lg;
+  background: $color-bg-secondary;
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-fast;
+
+  &:active {
+    opacity: 0.8;
+  }
+}
+
+.skipText {
+  color: $color-text-tertiary;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-medium;
+}
+
+.submitBtn {
+  flex: 1;
+  height: $button-height-lg;
+  background: linear-gradient(135deg, $color-warning 0%, #fb923c 100%);
+  border-radius: $radius-button;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all $transition-fast;
+
+  &:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+
+  &.disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}
+
+.submitText {
+  color: $color-text-white;
+  font-size: $font-size-md;
+  font-weight: $font-weight-semibold;
+}

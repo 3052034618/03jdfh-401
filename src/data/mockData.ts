@@ -1,28 +1,28 @@
-import type { TestSession, PlayerType, FeedbackItem, JumpScarePoint, ResultTag } from '@/types'
+import type { TestSession, PlayerType, JumpScareFeedback, JumpScarePoint, ResultTag } from '@/types'
 
 const generateId = (): string => Math.random().toString(36).slice(2, 10)
 
 const mockJumpScares1: JumpScarePoint[] = [
-  { id: generateId(), time: 12, type: 'volume', description: '走廊尽头突然关门' },
-  { id: generateId(), time: 45, type: 'visual', description: '镜中鬼脸闪现' },
-  { id: generateId(), time: 98, type: 'trap', description: '关门后转身遇怪' },
-  { id: generateId(), time: 156, type: 'chase', description: '安全屋被破门追逐' }
+  { id: generateId(), time: 12, preTime: 9, type: 'volume', description: '走廊尽头突然关门' },
+  { id: generateId(), time: 45, preTime: 42, type: 'visual', description: '镜中鬼脸闪现' },
+  { id: generateId(), time: 98, preTime: 95, type: 'trap', description: '关门后转身遇怪' },
+  { id: generateId(), time: 156, preTime: 152, type: 'chase', description: '安全屋被破门追逐' }
 ]
 
 const mockJumpScares2: JumpScarePoint[] = [
-  { id: generateId(), time: 8, type: 'visual', description: '窗外人影闪过' },
-  { id: generateId(), time: 30, type: 'volume', description: '收音机突然开启' },
-  { id: generateId(), time: 72, type: 'chase', description: '地下室追逐战' },
-  { id: generateId(), time: 120, type: 'trap', description: '假结局反杀' },
-  { id: generateId(), time: 165, type: 'visual', description: '主角脸部变形' }
+  { id: generateId(), time: 8, preTime: 5, type: 'visual', description: '窗外人影闪过' },
+  { id: generateId(), time: 30, preTime: 27, type: 'volume', description: '收音机突然开启' },
+  { id: generateId(), time: 72, preTime: 68, type: 'chase', description: '地下室追逐战' },
+  { id: generateId(), time: 120, preTime: 116, type: 'trap', description: '假结局反杀' },
+  { id: generateId(), time: 165, preTime: 162, type: 'visual', description: '主角脸部变形' }
 ]
 
 const mockJumpScares3: JumpScarePoint[] = [
-  { id: generateId(), time: 20, type: 'volume', description: '钢琴自动弹奏' },
-  { id: generateId(), time: 55, type: 'visual', description: '画中人眨眼' }
+  { id: generateId(), time: 20, preTime: 17, type: 'volume', description: '钢琴自动弹奏' },
+  { id: generateId(), time: 55, preTime: 52, type: 'visual', description: '画中人眨眼' }
 ]
 
-const generateFeedbacks = (jsList: JumpScarePoint[], playerType: PlayerType): FeedbackItem[] => {
+const generateFeedbacks = (jsList: JumpScarePoint[], playerType: PlayerType): JumpScareFeedback[] => {
   const scaredRateMap: Record<PlayerType, number> = { veteran: 0.3, newbie: 0.8, story: 0.6 }
   const cheapRateMap: Record<PlayerType, number> = { veteran: 0.5, newbie: 0.2, story: 0.4 }
   const rate = scaredRateMap[playerType]
@@ -30,11 +30,19 @@ const generateFeedbacks = (jsList: JumpScarePoint[], playerType: PlayerType): Fe
 
   return jsList.map(js => ({
     jumpScareId: js.id,
-    scared: Math.random() < rate,
-    wantContinue: Math.random() > 0.15,
-    isCheap: Math.random() < cheapRate,
-    affectStory: Math.random() < 0.2,
-    timestamp: Date.now()
+    pre: {
+      jumpScareId: js.id,
+      expectScared: Math.floor(Math.random() * 5) + 1,
+      timestamp: Date.now()
+    },
+    post: {
+      jumpScareId: js.id,
+      scared: Math.random() < rate,
+      wantContinue: Math.random() > 0.15,
+      isCheap: Math.random() < cheapRate,
+      affectStory: Math.random() < 0.2,
+      timestamp: Date.now()
+    }
   }))
 }
 
@@ -51,11 +59,13 @@ const calcTags = (session: TestSession): ResultTag[] => {
   const tags: ResultTag[] = []
   if (session.results.length === 0) return tags
 
-  const totalFeedbacks = session.results.flatMap(r => r.feedbacks)
-  const scaredCount = totalFeedbacks.filter(f => f.scared).length
-  const cheapCount = totalFeedbacks.filter(f => f.isCheap).length
-  const rate = totalFeedbacks.length > 0 ? scaredCount / totalFeedbacks.length : 0
-  const cheapRate = totalFeedbacks.length > 0 ? cheapCount / totalFeedbacks.length : 0
+  const allPosts = session.results.flatMap(r => r.feedbacks.filter(f => f.post).map(f => f.post!))
+  if (allPosts.length === 0) return tags
+
+  const scaredCount = allPosts.filter(f => f.scared).length
+  const cheapCount = allPosts.filter(f => f.isCheap).length
+  const rate = scaredCount / allPosts.length
+  const cheapRate = cheapCount / allPosts.length
 
   if (rate < 0.3) tags.push('padding')
   else if (rate > 0.7 && cheapRate > 0.4) tags.push('delay')
@@ -112,3 +122,6 @@ const session3: TestSession = {
 }
 
 export const mockTestSessions: TestSession[] = [session1, session2, session3]
+
+export const STORAGE_KEY_SESSIONS = 'horror_test_sessions'
+export const STORAGE_KEY_PLAYER_TYPE = 'horror_test_player_type'

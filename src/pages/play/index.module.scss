@@ -134,6 +134,29 @@
   transition: width $transition-base;
 }
 
+.progressLegend {
+  display: flex;
+  gap: $spacing-md;
+  margin-bottom: $spacing-sm;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+}
+
+.legendDot {
+  width: 16rpx;
+  height: 16rpx;
+  border-radius: $radius-round;
+}
+
+.legendText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
 .jsList {
   display: flex;
   gap: $spacing-xs;
@@ -141,15 +164,61 @@
 }
 
 .jsMiniTag {
-  padding: 4rpx 12rpx;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 6rpx 12rpx;
   border-radius: $radius-xs;
-  font-size: $font-size-xs;
-  color: white;
-  font-weight: $font-weight-medium;
+  border: 2rpx solid;
+  background: $color-bg-secondary;
 
-  &.done {
-    opacity: 0.5;
+  &.pending {
+    opacity: 0.6;
   }
+
+  &.donePre {
+    background: rgba(245, 158, 11, 0.15);
+  }
+
+  &.donePost {
+    background: rgba(16, 185, 129, 0.15);
+    opacity: 1;
+  }
+}
+
+.jsTagTime {
+  font-size: $font-size-xs;
+  color: $color-text-primary;
+  font-weight: $font-weight-medium;
+}
+
+.jsTagBadge {
+  display: flex;
+  gap: 2rpx;
+}
+
+.jsBadgePre,
+.jsBadgePost,
+.jsBadgeNone {
+  font-size: 18rpx;
+  padding: 2rpx 6rpx;
+  border-radius: 4rpx;
+  font-weight: $font-weight-semibold;
+}
+
+.jsBadgePre {
+  background: $color-warning;
+  color: #fff;
+}
+
+.jsBadgePost {
+  background: $color-success;
+  color: #fff;
+}
+
+.jsBadgeNone {
+  background: $color-bg-page;
+  color: $color-text-tertiary;
 }
 
 .infoCard {

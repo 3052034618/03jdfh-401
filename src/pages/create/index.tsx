@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, Text, Input, Textarea, ScrollView } from '@tarojs/components'
+import { View, Text, Input, Textarea, ScrollView, Video, Image } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useAppContext } from '@/store/AppContext'
 import type { JumpScareType, JumpScarePoint } from '@/types'
@@ -8,19 +8,58 @@ import styles from './index.module.scss'
 import classnames from 'classnames'
 
 const JS_TYPES: JumpScareType[] = ['volume', 'visual', 'chase', 'trap']
+const PRE_FEEDBACK_OFFSET = 3
 
 const CreatePage: React.FC = () => {
   const { addSession } = useAppContext()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [videoTempPath, setVideoTempPath] = useState('')
   const [videoUrl, setVideoUrl] = useState('')
+  const [duration, setDuration] = useState(0)
   const [jumpScares, setJumpScares] = useState<JumpScarePoint[]>([])
   const [currentTime, setCurrentTime] = useState(0)
-  const duration = 180
   const inputRef = useRef<any>(null)
+  const videoRef = useRef<any>(null)
+
+  const handleChooseVideo = () => {
+    Taro.chooseVideo({
+      sourceType: ['album', 'camera'],
+      maxDuration: 600,
+      camera: 'back',
+      success: (res) => {
+        console.log('[CreatePage] chooseVideo success:', res.tempFilePath, res.duration)
+        setVideoTempPath(res.tempFilePath || '')
+        setVideoUrl(res.tempFilePath || '')
+        setDuration(Math.floor(res.duration || 0))
+        setJumpScares([])
+        setCurrentTime(0)
+        Taro.showToast({ title: '视频已选择', icon: 'success' })
+      },
+      fail: (err) => {
+        console.error('[CreatePage] chooseVideo fail:', err)
+        Taro.showToast({ title: '选择视频失败', icon: 'none' })
+      }
+    })
+  }
+
+  const handleUseSampleVideo = () => {
+    const sampleUrl = 'https://www.w3schools.com/html/mov_bbb.mp4'
+    setVideoUrl(sampleUrl)
+    setVideoTempPath('')
+    setDuration(10)
+    setJumpScares([])
+    setCurrentTime(0)
+    Taro.showToast({ title: '已加载示例视频', icon: 'success' })
+  }
 
   const addJumpScare = () => {
+    if (duration <= 0) {
+      Taro.showToast({ title: '请先选择视频', icon: 'none' })
+      return
+    }
     const time = Math.max(0, Math.min(duration, currentTime))
+    const preTime = Math.max(0, time - PRE_FEEDBACK_OFFSET)
     const exists = jumpScares.some(js => Math.abs(js.time - time) < 2)
     if (exists) {
       Taro.showToast({ title: '此处附近已有标记', icon: 'none' })
@@ -29,6 +68,7 @@ const CreatePage: React.FC = () => {
     const newJs: JumpScarePoint = {
       id: Math.random().toString(36).slice(2, 10),
       time,
+      preTime,
       type: 'volume',
       description: ''
     }
@@ -37,7 +77,14 @@ const CreatePage: React.FC = () => {
   }
 
   const updateJumpScare = (id: string, data: Partial<JumpScarePoint>) => {
-    setJumpScares(prev => prev.map(js => js.id === id ? { ...js, ...data } : js))
+    setJumpScares(prev => prev.map(js => {
+      if (js.id !== id) return js
+      const updated = { ...js, ...data }
+      if (data.time !== undefined) {
+        updated.preTime = Math.max(0, data.time - PRE_FEEDBACK_OFFSET)
+      }
+      return updated
+    }))
   }
 
   const removeJumpScare = (id: string) => {
@@ -45,6 +92,7 @@ const CreatePage: React.FC = () => {
   }
 
   const handleTimelineClick = (e: any) => {
+    if (duration <= 0) return
     try {
       const touch = e.touches?.[0] || e.changedTouches?.[0] || e.detail
       const target = e.currentTarget
@@ -52,7 +100,11 @@ const CreatePage: React.FC = () => {
       const x = (touch?.clientX ?? touch?.x ?? 0) - (rect?.left ?? 0)
       const width = rect?.width ?? 686
       const percent = Math.max(0, Math.min(1, x / width))
-      setCurrentTime(percent * duration)
+      const newTime = percent * duration
+      setCurrentTime(newTime)
+      if (videoRef.current) {
+        try { videoRef.current.seek(newTime) } catch (err) { console.error('[CreatePage] seek error:', err) }
+      }
     } catch (err) {
       console.error('[CreatePage] handleTimelineClick error:', err)
     }
@@ -63,6 +115,10 @@ const CreatePage: React.FC = () => {
       Taro.showToast({ title: '请输入测试标题', icon: 'none' })
       return
     }
+    if (!videoUrl && !videoTempPath) {
+      Taro.showToast({ title: '请选择视频素材', icon: 'none' })
+      return
+    }
     if (jumpScares.length === 0 && status === 'testing') {
       Taro.showToast({ title: '请至少添加一个跳吓点', icon: 'none' })
       return
@@ -71,9 +127,10 @@ const CreatePage: React.FC = () => {
       id: 'test_' + Date.now(),
       title: title.trim(),
       description: description.trim(),
-      videoUrl: videoUrl || 'https://www.w3schools.com/html/mov_bbb.mp4',
+      videoUrl: videoTempPath || videoUrl,
+      videoTempPath: videoTempPath || undefined,
       coverUrl: 'https://picsum.photos/id/1025/750/400',
-      duration,
+      duration: duration || 180,
       jumpScares,
       status,
       createdAt: Date.now(),
@@ -88,10 +145,11 @@ const CreatePage: React.FC = () => {
     })
     setTimeout(() => {
       Taro.switchTab({ url: '/pages/home/index' })
-    }, 800)
+    }, 1000)
   }
 
-  const canPublish = title.trim() && jumpScares.length > 0
+  const canPublish = title.trim() && (videoUrl || videoTempPath) && jumpScares.length > 0
+  const hasVideo = !!videoUrl || !!videoTempPath
 
   return (
     <ScrollView scrollY className="pageContainer">
@@ -120,36 +178,82 @@ const CreatePage: React.FC = () => {
 
         <View className={styles.section}>
           <Text className={styles.sectionTitle}>视频素材</Text>
-          <View className={styles.videoPreview}>
-            <Text className={styles.videoIcon}>🎬</Text>
-            <Text className={styles.videoText}>
-              {videoUrl ? '视频已上传（示例链接）' : '点击上传灰盒录屏或预告片'}
-            </Text>
-            <View
-              className={styles.videoChangeBtn}
-              onClick={() => {
-                setVideoUrl('https://www.w3schools.com/html/mov_bbb.mp4')
-                Taro.showToast({ title: '已添加示例视频', icon: 'success' })
-              }}
-            >
-              添加示例视频
+
+          {hasVideo ? (
+            <View className={styles.videoWrap}>
+              <Video
+                ref={videoRef}
+                className={styles.videoPlayer}
+                src={videoTempPath || videoUrl}
+                controls
+                showCenterPlayBtn
+                objectFit="contain"
+                onTimeUpdate={(e: any) => {
+                  setCurrentTime(e.detail?.currentTime || 0)
+                }}
+                onLoadedMetadata={(e: any) => {
+                  const d = e.detail?.duration
+                  if (d && d > 0) {
+                    setDuration(Math.floor(d))
+                    console.log('[CreatePage] video duration:', d)
+                  }
+                }}
+                onEnded={() => setCurrentTime(duration)}
+              />
+              <View className={styles.videoActions}>
+                <View
+                  className={styles.videoRechooseBtn}
+                  onClick={handleChooseVideo}
+                >
+                  <Text>重新选择视频</Text>
+                </View>
+                <View
+                  className={styles.videoRechooseBtn}
+                  onClick={handleUseSampleVideo}
+                >
+                  <Text>换成示例视频</Text>
+                </View>
+              </View>
             </View>
-          </View>
-          <Text className={styles.inputLabel}>视频时长 (秒): {duration}s</Text>
+          ) : (
+            <View className={styles.videoPreview}>
+              <Text className={styles.videoIcon}>🎬</Text>
+              <Text className={styles.videoText}>点击上传灰盒录屏或预告片</Text>
+              <View
+                className={styles.videoChangeBtn}
+                onClick={handleChooseVideo}
+              >
+                从相册选择视频
+              </View>
+              <View
+                className={styles.videoChangeBtn}
+                style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B' }}
+                onClick={handleUseSampleVideo}
+              >
+                使用示例视频
+              </View>
+            </View>
+          )}
+
+          <Text className={styles.inputLabel}>
+            视频时长: {duration > 0 ? `${duration} 秒 (${formatTime(duration)})` : '未选择视频'}
+          </Text>
         </View>
 
         <View className={styles.section}>
           <Text className={styles.sectionTitle}>跳吓时间轴</Text>
-          <Text className={styles.inputLabel}>点击时间轴添加标记，或拖动滑块定位</Text>
+          <Text className={styles.inputLabel}>
+            {hasVideo ? '播放视频到目标位置，或点击时间轴定位，然后添加跳吓点' : '请先选择视频'}
+          </Text>
 
           <View
-            className={styles.timelineBar}
+            className={classnames(styles.timelineBar, !hasVideo && styles.disabled)}
             onClick={handleTimelineClick}
             onTouchMove={handleTimelineClick}
           >
             <View
               className={styles.timelineProgress}
-              style={{ width: `${(currentTime / duration) * 100}%` }}
+              style={{ width: duration > 0 ? `${(currentTime / duration) * 100}%` : '0%' }}
             />
             <View className={styles.timelineMarkers}>
               {jumpScares.map(js => {
@@ -158,7 +262,7 @@ const CreatePage: React.FC = () => {
                   <View
                     key={js.id}
                     className={styles.markerPin}
-                    style={{ left: `${(js.time / duration) * 100}%` }}
+                    style={{ left: duration > 0 ? `${(js.time / duration) * 100}%` : '0%' }}
                     onClick={(e) => {
                       e.stopPropagation?.()
                       setCurrentTime(js.time)
@@ -179,8 +283,16 @@ const CreatePage: React.FC = () => {
             <Text className={styles.timeLabel}>{formatTime(duration)}</Text>
           </View>
 
-          <View className={styles.addBtn} onClick={addJumpScare}>
-            <Text className={styles.addBtnText}>+ 在 {formatTime(currentTime)} 处添加跳吓点</Text>
+          <View
+            className={classnames(styles.addBtn, !hasVideo && styles.disabled)}
+            onClick={addJumpScare}
+          >
+            <Text className={styles.addBtnText}>
+              + 在 {formatTime(currentTime)} 处添加跳吓点
+              <Text style={{ fontSize: 22, color: '#64748B', marginLeft: 8 }}>
+                (预判在 {formatTime(Math.max(0, currentTime - PRE_FEEDBACK_OFFSET))})
+              </Text>
+            </Text>
           </View>
 
           <View className={styles.jsList}>
@@ -220,11 +332,16 @@ const CreatePage: React.FC = () => {
                       value={js.description || ''}
                       onInput={e => updateJumpScare(js.id, { description: e.detail.value })}
                     />
-                    <View
-                      className={styles.jsDelete}
-                      onClick={() => removeJumpScare(js.id)}
-                    >
-                      删除此标记
+                    <View style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 22, color: '#64748B' }}>
+                        预判时间: {formatTime(js.preTime || Math.max(0, js.time - PRE_FEEDBACK_OFFSET))}
+                      </Text>
+                      <View
+                        className={styles.jsDelete}
+                        onClick={() => removeJumpScare(js.id)}
+                      >
+                        删除此标记
+                      </View>
                     </View>
                   </View>
                 </View>

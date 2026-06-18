@@ -23,6 +23,7 @@
 .summaryStats {
   display: flex;
   gap: $spacing-md;
+  margin-bottom: $spacing-md;
 }
 
 .summaryStat {
@@ -41,6 +42,17 @@
   color: $color-text-secondary;
   display: block;
   margin-top: 4rpx;
+}
+
+.summaryExtra {
+  text-align: center;
+  padding-top: $spacing-sm;
+  border-top: 2rpx solid rgba(255, 255, 255, 0.1);
+}
+
+.summaryExtraText {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
 }
 
 .section {
@@ -188,6 +200,13 @@
 .jsLeft {
   flex: 1;
   min-width: 0;
+}
+
+.jsSession {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+  display: block;
+  margin-bottom: 4rpx;
 }
 
 .jsTime {

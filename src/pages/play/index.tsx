@@ -2,13 +2,23 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { View, Text, Video } from '@tarojs/components'
 import Taro, { useRouter } from '@tarojs/taro'
 import { useAppContext } from '@/store/AppContext'
+import PreFeedbackModal from '@/components/PreFeedbackModal'
 import FeedbackModal from '@/components/FeedbackModal'
-import type { JumpScarePoint, FeedbackItem, PlayerType, TestSession } from '@/types'
+import type {
+  JumpScarePoint,
+  PlayerType,
+  TestSession,
+  JumpScareFeedback,
+  PreFeedbackItem,
+  PostFeedbackItem
+} from '@/types'
 import { JUMP_SCARE_TYPE_MAP, PLAYER_TYPE_MAP, formatTime } from '@/types'
 import styles from './index.module.scss'
 import classnames from 'classnames'
 
 const PLAYER_TYPES: PlayerType[] = ['veteran', 'newbie', 'story']
+
+type ModalState = 'none' | 'pre' | 'post'
 
 const PlayPage: React.FC = () => {
   const router = useRouter()
@@ -20,47 +30,103 @@ const PlayPage: React.FC = () => {
   const [selectedType, setSelectedType] = useState<PlayerType | null>(currentPlayerType)
   const [started, setStarted] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
-  const [completedFeedbacks, setCompletedFeedbacks] = useState<string[]>([])
-  const [showFeedback, setShowFeedback] = useState(false)
+  const [feedbacks, setFeedbacks] = useState<JumpScareFeedback[]>([])
+  const [modalState, setModalState] = useState<ModalState>('none')
   const [currentJumpScare, setCurrentJumpScare] = useState<JumpScarePoint | null>(null)
   const [allDone, setAllDone] = useState(false)
-  const [pendingFeedback, setPendingFeedback] = useState<FeedbackItem[]>([])
 
   const videoRef = useRef<any>(null)
-  const lastTriggeredRef = useRef<Set<string>>(new Set())
+  const preTriggeredRef = useRef<Set<string>>(new Set())
+  const postTriggeredRef = useRef<Set<string>>(new Set())
+
+  const findFeedback = (jsId: string): JumpScareFeedback | undefined =>
+    feedbacks.find(f => f.jumpScareId === jsId)
 
   useEffect(() => {
     if (!session) return
-    if (showFeedback) return
+    if (modalState !== 'none') return
     if (!started) return
 
     const sorted = [...session.jumpScares].sort((a, b) => a.time - b.time)
+
     for (const js of sorted) {
-      if (currentTime >= js.time && currentTime < js.time + 1.5 && !lastTriggeredRef.current.has(js.id)) {
-        lastTriggeredRef.current.add(js.id)
+      const preTime = js.preTime ?? Math.max(0, js.time - 3)
+
+      if (
+        currentTime >= preTime &&
+        currentTime < preTime + 1.5 &&
+        !preTriggeredRef.current.has(js.id)
+      ) {
+        preTriggeredRef.current.add(js.id)
         setCurrentJumpScare(js)
-        setShowFeedback(true)
+        setModalState('pre')
         try { videoRef.current?.pause?.() } catch (e) { console.error('[PlayPage] pause error:', e) }
-        break
+        return
+      }
+
+      if (
+        currentTime >= js.time &&
+        currentTime < js.time + 1.5 &&
+        !postTriggeredRef.current.has(js.id)
+      ) {
+        postTriggeredRef.current.add(js.id)
+        setCurrentJumpScare(js)
+        setModalState('post')
+        try { videoRef.current?.pause?.() } catch (e) { console.error('[PlayPage] pause error:', e) }
+        return
       }
     }
 
-    if (currentTime >= session.duration - 1 && completedFeedbacks.length === session.jumpScares.length && !allDone) {
+    const postCount = feedbacks.filter(f => f.post).length
+    if (
+      (currentTime >= session.duration - 1 || postCount >= session.jumpScares.length) &&
+      postCount >= session.jumpScares.length &&
+      !allDone
+    ) {
       setAllDone(true)
     }
-  }, [currentTime, session, showFeedback, started, completedFeedbacks.length, allDone])
+  }, [currentTime, session, modalState, started, feedbacks.length, allDone])
 
-  const handleFeedbackSubmit = (feedback: FeedbackItem) => {
-    setPendingFeedback(prev => [...prev, feedback])
-    setCompletedFeedbacks(prev => [...prev, feedback.jumpScareId])
-    setShowFeedback(false)
+  const handlePreSubmit = (preFeedback: PreFeedbackItem) => {
+    setFeedbacks(prev => {
+      const existing = prev.find(f => f.jumpScareId === preFeedback.jumpScareId)
+      if (existing) {
+        return prev.map(f => f.jumpScareId === preFeedback.jumpScareId
+          ? { ...f, pre: preFeedback }
+          : f
+        )
+      }
+      return [...prev, { jumpScareId: preFeedback.jumpScareId, pre: preFeedback }]
+    })
+    setModalState('none')
     setCurrentJumpScare(null)
     try { videoRef.current?.play?.() } catch (e) { console.error('[PlayPage] play error:', e) }
+  }
 
-    if (completedFeedbacks.length + 1 >= (session?.jumpScares.length || 0)) {
-      setTimeout(() => {
-        setAllDone(true)
-      }, 500)
+  const handlePreSkip = () => {
+    setModalState('none')
+    setCurrentJumpScare(null)
+    try { videoRef.current?.play?.() } catch (e) { console.error('[PlayPage] play skip error:', e) }
+  }
+
+  const handlePostSubmit = (postFeedback: PostFeedbackItem) => {
+    setFeedbacks(prev => {
+      const existing = prev.find(f => f.jumpScareId === postFeedback.jumpScareId)
+      if (existing) {
+        return prev.map(f => f.jumpScareId === postFeedback.jumpScareId
+          ? { ...f, post: postFeedback }
+          : f
+        )
+      }
+      return [...prev, { jumpScareId: postFeedback.jumpScareId, post: postFeedback }]
+    })
+    setModalState('none')
+    setCurrentJumpScare(null)
+    try { videoRef.current?.play?.() } catch (e) { console.error('[PlayPage] play post error:', e) }
+
+    const postCount = feedbacks.filter(f => f.post).length + 1
+    if (postCount >= (session?.jumpScares.length || 0)) {
+      setTimeout(() => setAllDone(true), 500)
     }
   }
 
@@ -71,13 +137,15 @@ const PlayPage: React.FC = () => {
     }
     setCurrentPlayerType(selectedType)
     setStarted(true)
-    lastTriggeredRef.current = new Set()
+    preTriggeredRef.current = new Set()
+    postTriggeredRef.current = new Set()
+    setFeedbacks([])
     try { videoRef.current?.play?.() } catch (e) { console.error('[PlayPage] start play error:', e) }
   }
 
   const handleFinish = () => {
-    if (selectedType && id && pendingFeedback.length > 0) {
-      addPlayerResult(id, selectedType, pendingFeedback)
+    if (selectedType && id && feedbacks.length > 0) {
+      addPlayerResult(id, selectedType, feedbacks)
     }
     Taro.showToast({ title: '测试完成，感谢参与！', icon: 'success' })
     setTimeout(() => {
@@ -104,9 +172,10 @@ const PlayPage: React.FC = () => {
     )
   }
 
-  const progress = session.jumpScares.length > 0
-    ? completedFeedbacks.length / session.jumpScares.length
-    : 0
+  const preCount = feedbacks.filter(f => f.pre).length
+  const postCount = feedbacks.filter(f => f.post).length
+  const totalJs = session.jumpScares.length
+  const overallProgress = totalJs > 0 ? (preCount + postCount) / (totalJs * 2) : 0
 
   return (
     <View className={styles.page}>
@@ -134,7 +203,8 @@ const PlayPage: React.FC = () => {
             setCurrentTime(t)
           }}
           onEnded={() => {
-            if (completedFeedbacks.length >= session.jumpScares.length) {
+            const postCnt = feedbacks.filter(f => f.post).length
+            if (postCnt >= session.jumpScares.length) {
               setAllDone(true)
             }
           }}
@@ -175,7 +245,7 @@ const PlayPage: React.FC = () => {
                 <Text className={styles.infoIcon}>🎧</Text>测试准备提示
               </Text>
               <Text className={styles.infoText}>
-                请佩戴耳机并在安静环境下进行测试。视频中共有 {session.jumpScares.length} 处跳吓点，每处跳吓后会暂停并弹出反馈问卷，请如实填写你的感受。
+                请佩戴耳机并在安静环境下进行测试。视频中共有 {session.jumpScares.length} 处跳吓点，每处跳吓前有预判反馈、跳吓后有感受反馈，请如实填写你的感受。
               </Text>
             </View>
 
@@ -205,23 +275,50 @@ const PlayPage: React.FC = () => {
               <View className={styles.progressHeader}>
                 <Text className={styles.progressTitle}>测试进度</Text>
                 <Text className={styles.progressCount}>
-                  {completedFeedbacks.length} / {session.jumpScares.length}
+                  预判 {preCount}/{totalJs} · 感受 {postCount}/{totalJs}
                 </Text>
               </View>
               <View className={styles.progressBar}>
-                <View className={styles.progressFill} style={{ width: `${progress * 100}%` }} />
+                <View className={styles.progressFill} style={{ width: `${overallProgress * 100}%` }} />
+              </View>
+              <View className={styles.progressLegend}>
+                <View className={styles.legendItem}>
+                  <View className={styles.legendDot} style={{ backgroundColor: '#F59E0B' }} />
+                  <Text className={styles.legendText}>预判</Text>
+                </View>
+                <View className={styles.legendItem}>
+                  <View className={styles.legendDot} style={{ backgroundColor: '#7C3AED' }} />
+                  <Text className={styles.legendText}>感受</Text>
+                </View>
+                <View className={styles.legendItem}>
+                  <View className={styles.legendDot} style={{ backgroundColor: '#334155' }} />
+                  <Text className={styles.legendText}>未完成</Text>
+                </View>
               </View>
               <View className={styles.jsList}>
                 {session.jumpScares.map(js => {
                   const info = JUMP_SCARE_TYPE_MAP[js.type]
-                  const done = completedFeedbacks.includes(js.id)
+                  const fb = findFeedback(js.id)
+                  const hasPre = !!fb?.pre
+                  const hasPost = !!fb?.post
+                  const status = hasPost ? 'post' : hasPre ? 'pre' : 'none'
                   return (
                     <View
                       key={js.id}
-                      className={classnames(styles.jsMiniTag, done && styles.done)}
-                      style={{ backgroundColor: info.color }}
+                      className={classnames(
+                        styles.jsMiniTag,
+                        status === 'post' && styles.donePost,
+                        status === 'pre' && styles.donePre,
+                        status === 'none' && styles.pending
+                      )}
+                      style={{ borderColor: info.color }}
                     >
-                      {formatTime(js.time)} {done ? '✓' : ''}
+                      <Text className={styles.jsTagTime}>{formatTime(js.time)}</Text>
+                      <View className={styles.jsTagBadge}>
+                        {hasPre && <Text className={styles.jsBadgePre}>预</Text>}
+                        {hasPost && <Text className={styles.jsBadgePost}>感</Text>}
+                        {!hasPre && !hasPost && <Text className={styles.jsBadgeNone}>待</Text>}
+                      </View>
                     </View>
                   )
                 })}
@@ -239,9 +336,7 @@ const PlayPage: React.FC = () => {
 
             <View
               className={styles.secondaryAction}
-              onClick={() => {
-                setAllDone(true)
-              }}
+              onClick={() => setAllDone(true)}
             >
               <Text className={styles.secondaryActionText}>提前结束测试</Text>
             </View>
@@ -249,10 +344,17 @@ const PlayPage: React.FC = () => {
         )}
       </View>
 
-      <FeedbackModal
-        visible={showFeedback}
+      <PreFeedbackModal
+        visible={modalState === 'pre'}
         jumpScare={currentJumpScare}
-        onSubmit={handleFeedbackSubmit}
+        onSubmit={handlePreSubmit}
+        onSkip={handlePreSkip}
+      />
+
+      <FeedbackModal
+        visible={modalState === 'post'}
+        jumpScare={currentJumpScare}
+        onSubmit={handlePostSubmit as any}
       />
     </View>
   )
