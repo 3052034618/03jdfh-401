@@ -354,7 +354,7 @@ const PlayPage: React.FC = () => {
       <FeedbackModal
         visible={modalState === 'post'}
         jumpScare={currentJumpScare}
-        onSubmit={handlePostSubmit as any}
+        onSubmit={handlePostSubmit}
       />
     </View>
   )

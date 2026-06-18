@@ -4,7 +4,8 @@ export default defineAppConfig({
     'pages/create/index',
     'pages/result/index',
     'pages/mine/index',
-    'pages/play/index'
+    'pages/play/index',
+    'pages/testDetail/index'
   ],
   window: {
     backgroundTextStyle: 'dark',

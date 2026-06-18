@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { View, Text, Button } from '@tarojs/components'
-import type { JumpScarePoint, FeedbackItem } from '@/types'
+import { View, Text } from '@tarojs/components'
+import type { JumpScarePoint, PostFeedbackItem } from '@/types'
 import { JUMP_SCARE_TYPE_MAP } from '@/types'
 import styles from './index.module.scss'
 import classnames from 'classnames'
@@ -8,7 +8,7 @@ import classnames from 'classnames'
 interface Props {
   visible: boolean
   jumpScare: JumpScarePoint | null
-  onSubmit: (feedback: FeedbackItem) => void
+  onSubmit: (feedback: PostFeedbackItem) => void
 }
 
 const FeedbackModal: React.FC<Props> = ({ visible, jumpScare, onSubmit }) => {
@@ -30,14 +30,16 @@ const FeedbackModal: React.FC<Props> = ({ visible, jumpScare, onSubmit }) => {
 
   const handleSubmit = () => {
     if (!jumpScare || !canSubmit) return
-    onSubmit({
+    const feedback: PostFeedbackItem = {
       jumpScareId: jumpScare.id,
       scared: scared!,
       wantContinue: wantContinue!,
       isCheap: isCheap!,
       affectStory: affectStory!,
       timestamp: Date.now()
-    })
+    }
+    console.log('[FeedbackModal] submit post feedback:', feedback)
+    onSubmit(feedback)
   }
 
   if (!visible || !jumpScare) return null
@@ -77,7 +79,7 @@ const FeedbackModal: React.FC<Props> = ({ visible, jumpScare, onSubmit }) => {
             <Text className={styles.jsDesc}>{jumpScare.description}</Text>
           )}
         </View>
-        <Text className={styles.title}>即时反馈</Text>
+        <Text className={styles.title}>跳吓感受反馈</Text>
 
         <View className={styles.question}>
           <Text className={styles.qText}>1. 刚才有被吓到吗？</Text>

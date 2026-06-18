@@ -305,6 +305,33 @@
   padding: 4rpx;
 }
 
+.jsTimeEdit {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  background: $color-bg-page;
+  border-radius: $radius-sm;
+  padding: 4rpx 8rpx 4rpx 12rpx;
+}
+
+.jsTimeEditLabel {
+  font-size: $font-size-xs;
+  color: $color-text-tertiary;
+}
+
+.jsTimeInput {
+  width: 96rpx;
+  height: 48rpx;
+  background: $color-bg-secondary;
+  border-radius: $radius-xs;
+  padding: 0 10rpx;
+  color: $color-text-primary;
+  font-size: $font-size-sm;
+  text-align: center;
+  font-weight: $font-weight-semibold;
+  border: none;
+}
+
 .footerBar {
   position: fixed;
   left: 0;

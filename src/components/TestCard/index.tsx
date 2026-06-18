@@ -27,11 +27,7 @@ const TestCard: React.FC<Props> = ({ session, onClick, mode = 'home' }) => {
       onClick()
       return
     }
-    if (mode === 'home' && session.status !== 'draft') {
-      Taro.navigateTo({ url: `/pages/play/index?id=${session.id}` })
-    } else if (mode === 'result') {
-      Taro.switchTab({ url: '/pages/result/index' })
-    }
+    Taro.navigateTo({ url: `/pages/testDetail/index?id=${session.id}` })
   }
 
   return (

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react'
-import { View, Text, Input, Textarea, ScrollView, Video, Image } from '@tarojs/components'
+import { View, Text, Input, Textarea, ScrollView, Video } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { useAppContext } from '@/store/AppContext'
 import type { JumpScareType, JumpScarePoint } from '@/types'
@@ -9,6 +9,41 @@ import classnames from 'classnames'
 
 const JS_TYPES: JumpScareType[] = ['volume', 'visual', 'chase', 'trap']
 const PRE_FEEDBACK_OFFSET = 3
+const STORAGE_VIDEO_PREFIX = 'horror_video_'
+
+const saveVideoPermanent = async (tempPath: string, sessionId: string): Promise<string> => {
+  if (!tempPath) return tempPath
+  if (tempPath.startsWith('http://') || tempPath.startsWith('https://')) return tempPath
+
+  try {
+    const fsm = Taro.getFileSystemManager?.()
+    const storageKey = STORAGE_VIDEO_PREFIX + sessionId
+
+    if (fsm && typeof fsm.saveFileSync === 'function') {
+      const targetPath = `${Taro.env.USER_DATA_PATH}/${sessionId}_${Date.now()}.mp4`
+      try {
+        const savedPath = fsm.saveFileSync(tempPath, targetPath)
+        console.log('[CreatePage] saveFileSync success:', savedPath)
+        try { Taro.setStorageSync(storageKey, savedPath) } catch (e) {}
+        return savedPath || tempPath
+      } catch (saveErr) {
+        console.warn('[CreatePage] saveFileSync failed, fallback copy:', saveErr)
+        try {
+          fsm.copyFileSync(tempPath, targetPath)
+          try { Taro.setStorageSync(storageKey, targetPath) } catch (e) {}
+          return targetPath
+        } catch (copyErr) {
+          console.warn('[CreatePage] copyFileSync also failed:', copyErr)
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[CreatePage] saveVideoPermanent error:', e)
+  }
+
+  try { Taro.setStorageSync(STORAGE_VIDEO_PREFIX + sessionId, tempPath) } catch (e) {}
+  return tempPath
+}
 
 const CreatePage: React.FC = () => {
   const { addSession } = useAppContext()
@@ -19,6 +54,7 @@ const CreatePage: React.FC = () => {
   const [duration, setDuration] = useState(0)
   const [jumpScares, setJumpScares] = useState<JumpScarePoint[]>([])
   const [currentTime, setCurrentTime] = useState(0)
+  const [saving, setSaving] = useState(false)
   const inputRef = useRef<any>(null)
   const videoRef = useRef<any>(null)
 
@@ -81,10 +117,18 @@ const CreatePage: React.FC = () => {
       if (js.id !== id) return js
       const updated = { ...js, ...data }
       if (data.time !== undefined) {
-        updated.preTime = Math.max(0, data.time - PRE_FEEDBACK_OFFSET)
+        const clamped = Math.max(0, Math.min(duration, data.time))
+        updated.time = clamped
+        updated.preTime = Math.max(0, clamped - PRE_FEEDBACK_OFFSET)
       }
       return updated
-    }))
+    }).sort((a, b) => a.time - b.time))
+  }
+
+  const editJumpScareTime = (id: string, strValue: string) => {
+    const parsed = parseFloat(strValue)
+    if (isNaN(parsed)) return
+    updateJumpScare(id, { time: parsed })
   }
 
   const removeJumpScare = (id: string) => {
@@ -110,7 +154,8 @@ const CreatePage: React.FC = () => {
     }
   }
 
-  const handleSave = (status: 'draft' | 'testing') => {
+  const handleSave = async (status: 'draft' | 'testing') => {
+    if (saving) return
     if (!title.trim()) {
       Taro.showToast({ title: '请输入测试标题', icon: 'none' })
       return
@@ -123,29 +168,46 @@ const CreatePage: React.FC = () => {
       Taro.showToast({ title: '请至少添加一个跳吓点', icon: 'none' })
       return
     }
-    const session = {
-      id: 'test_' + Date.now(),
-      title: title.trim(),
-      description: description.trim(),
-      videoUrl: videoTempPath || videoUrl,
-      videoTempPath: videoTempPath || undefined,
-      coverUrl: 'https://picsum.photos/id/1025/750/400',
-      duration: duration || 180,
-      jumpScares,
-      status,
-      createdAt: Date.now(),
-      createdBy: '当前用户',
-      results: [],
-      tags: []
+
+    setSaving(true)
+    try {
+      const sessionId = 'test_' + Date.now()
+      let finalVideoUrl = videoUrl
+      if (videoTempPath) {
+        Taro.showLoading({ title: '保存视频中...', mask: true })
+        finalVideoUrl = await saveVideoPermanent(videoTempPath, sessionId)
+        Taro.hideLoading()
+      }
+
+      const session = {
+        id: sessionId,
+        title: title.trim(),
+        description: description.trim(),
+        videoUrl: finalVideoUrl,
+        videoTempPath: videoTempPath || undefined,
+        coverUrl: 'https://picsum.photos/id/1025/750/400',
+        duration: duration || 180,
+        jumpScares,
+        status,
+        createdAt: Date.now(),
+        createdBy: '当前用户',
+        results: [],
+        tags: []
+      }
+      addSession(session)
+      Taro.showToast({
+        title: status === 'draft' ? '已保存草稿' : '已发布测试',
+        icon: 'success'
+      })
+      setTimeout(() => {
+        Taro.switchTab({ url: '/pages/home/index' })
+      }, 1000)
+    } catch (err) {
+      console.error('[CreatePage] save error:', err)
+      Taro.showToast({ title: '保存失败', icon: 'none' })
+    } finally {
+      setSaving(false)
     }
-    addSession(session)
-    Taro.showToast({
-      title: status === 'draft' ? '已保存草稿' : '已发布测试',
-      icon: 'success'
-    })
-    setTimeout(() => {
-      Taro.switchTab({ url: '/pages/home/index' })
-    }, 1000)
   }
 
   const canPublish = title.trim() && (videoUrl || videoTempPath) && jumpScares.length > 0
@@ -302,10 +364,27 @@ const CreatePage: React.FC = () => {
                 <View key={js.id} className={styles.jsItem}>
                   <View className={styles.jsTimeBadge}>{formatTime(js.time)}</View>
                   <View className={styles.jsContent}>
-                    <Text
-                      className={styles.inputLabel}
-                      style={{ marginBottom: 8 }}
-                    >#{idx + 1} 跳吓类型</Text>
+                    <View
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: 8
+                      }}
+                    >
+                      <Text className={styles.inputLabel} style={{ marginBottom: 0 }}>
+                        #{idx + 1} 跳吓类型
+                      </Text>
+                      <View className={styles.jsTimeEdit}>
+                        <Text className={styles.jsTimeEditLabel}>秒:</Text>
+                        <Input
+                          className={styles.jsTimeInput}
+                          type="digit"
+                          value={js.time.toString()}
+                          onInput={e => editJumpScareTime(js.id, e.detail.value)}
+                        />
+                      </View>
+                    </View>
                     <View className={styles.jsTypeRow}>
                       {JS_TYPES.map(t => {
                         const tInfo = JUMP_SCARE_TYPE_MAP[t]
@@ -353,16 +432,16 @@ const CreatePage: React.FC = () => {
 
       <View className={styles.footerBar}>
         <View
-          className={styles.secondaryBtn}
+          className={classnames(styles.secondaryBtn, saving && styles.disabled)}
           onClick={() => handleSave('draft')}
         >
-          <Text className={styles.secondaryBtnText}>存草稿</Text>
+          <Text className={styles.secondaryBtnText}>{saving ? '保存中...' : '存草稿'}</Text>
         </View>
         <View
-          className={classnames(styles.primaryBtn, !canPublish && styles.disabled)}
+          className={classnames(styles.primaryBtn, (!canPublish || saving) && styles.disabled)}
           onClick={() => handleSave('testing')}
         >
-          <Text className={styles.primaryBtnText}>发布测试</Text>
+          <Text className={styles.primaryBtnText}>{saving ? '保存中...' : '发布测试'}</Text>
         </View>
       </View>
     </ScrollView>

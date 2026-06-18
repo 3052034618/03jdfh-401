@@ -308,7 +308,11 @@ const ResultPage: React.FC = () => {
               const typeInfo = JUMP_SCARE_TYPE_MAP[js.type]
               const tagInfo = RESULT_TAG_MAP[analysis.tag]
               return (
-                <View key={`${analysis.sessionId}-${js.id}`} className={styles.jsResultCard}>
+                <View
+                  key={`${analysis.sessionId}-${js.id}`}
+                  className={styles.jsResultCard}
+                  onClick={() => Taro.navigateTo({ url: `/pages/testDetail/index?id=${analysis.sessionId}` })}
+                >
                   <View className={styles.jsHeader}>
                     <View className={styles.jsLeft}>
                       <Text className={styles.jsSession}>{analysis.sessionTitle}</Text>
